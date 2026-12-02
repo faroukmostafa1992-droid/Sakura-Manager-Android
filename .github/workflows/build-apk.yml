@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'Sakura_Manager_Android_Offline_Project_v1.2.zip'
+      - 'Sakura_Manager_Offline.html'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -22,6 +23,9 @@ jobs:
         run: |
           unzip -q Sakura_Manager_Android_Offline_Project_v1.2.zip
           test -f SakuraAndroid/app/src/main/assets/index.html
+          cp Sakura_Manager_Offline.html SakuraAndroid/app/src/main/assets/index.html
+          echo 'Embedded latest offline manager source:'
+          wc -c SakuraAndroid/app/src/main/assets/index.html
           test -f SakuraAndroid/app/src/main/AndroidManifest.xml
 
       - name: Set up Java 17
