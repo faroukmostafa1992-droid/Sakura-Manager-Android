@@ -45,7 +45,13 @@ jobs:
 
       - name: Build APK
         working-directory: SakuraAndroid
-        run: gradle --no-daemon assembleDebug
+        run: |
+          for attempt in 1 2 3 4; do
+            gradle --no-daemon --max-workers=2 assembleDebug && exit 0
+            echo "Gradle build attempt $attempt failed; retrying after a short wait"
+            sleep 20
+          done
+          exit 1
 
       - name: Verify APK
         run: |
