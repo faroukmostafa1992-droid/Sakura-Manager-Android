@@ -1,13 +1,15 @@
-
-name: Build Sakura Manager APK
+name: Build Sakura Manager Offline APK
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - 'source-parts/**'
+      - '.github/workflows/build-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -16,49 +18,53 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up JDK
+      - name: Reassemble offline Android project
+        run: |
+          cat source-parts/part*.txt | tr -d '\r\n ' | base64 --decode > source.zip
+          unzip -q source.zip
+          test -f SakuraAndroid/app/src/main/assets/index.html
+          test -f SakuraAndroid/app/src/main/AndroidManifest.xml
+
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 35
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Extract Android project
-        run: |
-          ARCHIVE=$(find . -maxdepth 1 -name 'SakuraManagerAndroid_Source*.zip' -print -quit)
-          test -n "$ARCHIVE"
-          unzip -q "$ARCHIVE" -d .
-
-      - name: Set Java and Kotlin target to 17
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("SakuraManagerAndroid/app/build.gradle.kts")
-          s = p.read_text()
-          s = s.replace(
-              "android {",
-              '''android {
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-              kotlinOptions {
-                  jvmTarget = "17"
-              }''',
-              1
-          )
-          p.write_text(s)
-          PY
-
       - name: Build APK
-        run: gradle -p SakuraManagerAndroid assembleDebug
+        working-directory: SakuraAndroid
+        run: gradle --no-daemon assembleDebug
 
-      - name: Upload APK
+      - name: Verify APK
+        run: |
+          test -s SakuraAndroid/app/build/outputs/apk/debug/app-debug.apk
+          ls -lh SakuraAndroid/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Sakura-Manager-APK
-          path: SakuraManagerAndroid/app/build/outputs/apk/debug/app-debug.apk
+          name: Sakura-Manager-Offline-APK
+          path: SakuraAndroid/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish APK release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: offline-apk-${{ github.run_number }}
+          name: Sakura Manager Offline APK ${{ github.run_number }}
+          files: SakuraAndroid/app/build/outputs/apk/debug/app-debug.apk
+          make_latest: true
