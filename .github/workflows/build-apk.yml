@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - 'source-parts/**'
+      - 'Sakura_Manager_Android_Offline_Project_v1.2.zip'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -18,10 +18,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Reassemble offline Android project
+      - name: Extract offline Android project
         run: |
-          cat source-parts/part*.txt | tr -d '\r\n ' | base64 --decode > source.zip
-          unzip -q source.zip
+          unzip -q Sakura_Manager_Android_Offline_Project_v1.2.zip
           test -f SakuraAndroid/app/src/main/assets/index.html
           test -f SakuraAndroid/app/src/main/AndroidManifest.xml
 
