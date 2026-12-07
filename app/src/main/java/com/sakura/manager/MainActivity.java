@@ -15,6 +15,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 import java.io.OutputStream;
+import android.util.Base64;
 import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
@@ -98,6 +99,42 @@ public class MainActivity extends Activity {
     }
 
     private class SakuraBridge {
+        @JavascriptInterface public void shareInvoiceJpg(String base64, String caption, String fileName) {
+            runOnUiThread(() -> {
+                try {
+                    String data = base64 == null ? "" : base64;
+                    int comma = data.indexOf(',');
+                    if (comma >= 0) data = data.substring(comma + 1);
+                    byte[] bytes = Base64.decode(data, Base64.DEFAULT);
+                    ContentValues values = new ContentValues();
+                    String safeName = (fileName == null ? "Sakura-Invoice.jpg" : fileName).replaceAll("[^a-zA-Z0-9._-]", "_");
+                    if (!safeName.toLowerCase().endsWith(".jpg")) safeName += ".jpg";
+                    values.put(MediaStore.Images.Media.DISPLAY_NAME, safeName);
+                    values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                    values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Sakura Manager");
+                    Uri imageUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
+                    if (imageUri == null) throw new Exception("تعذر حفظ صورة الفاتورة");
+                    try (OutputStream out = getContentResolver().openOutputStream(imageUri)) {
+                        if (out == null) throw new Exception("تعذر كتابة صورة الفاتورة");
+                        out.write(bytes);
+                    }
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("image/jpeg");
+                    send.putExtra(Intent.EXTRA_STREAM, imageUri);
+                    send.putExtra(Intent.EXTRA_TEXT, caption == null ? "Sakura Cosmetics invoice" : caption);
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    if (getPackageManager().getLaunchIntentForPackage("com.whatsapp") != null) {
+                        send.setPackage("com.whatsapp");
+                    } else if (getPackageManager().getLaunchIntentForPackage("com.whatsapp.w4b") != null) {
+                        send.setPackage("com.whatsapp.w4b");
+                    }
+                    startActivity(Intent.createChooser(send, "إرسال فاتورة Sakura عبر واتساب"));
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "تعذر تجهيز صورة الفاتورة: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
         @JavascriptInterface public void openWhatsApp(String phone, String message) {
             runOnUiThread(() -> {
                 try {
