@@ -123,12 +123,19 @@ public class MainActivity extends Activity {
                     send.putExtra(Intent.EXTRA_STREAM, imageUri);
                     send.putExtra(Intent.EXTRA_TEXT, caption == null ? "Sakura Cosmetics invoice" : caption);
                     send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    boolean whatsappAvailable = false;
                     if (getPackageManager().getLaunchIntentForPackage("com.whatsapp") != null) {
                         send.setPackage("com.whatsapp");
+                        whatsappAvailable = true;
                     } else if (getPackageManager().getLaunchIntentForPackage("com.whatsapp.w4b") != null) {
                         send.setPackage("com.whatsapp.w4b");
+                        whatsappAvailable = true;
                     }
-                    startActivity(Intent.createChooser(send, "إرسال فاتورة Sakura عبر واتساب"));
+                    if (whatsappAvailable) {
+                        startActivity(send);
+                    } else {
+                        startActivity(Intent.createChooser(send, "فتح الفاتورة عبر تطبيق مشاركة"));
+                    }
                 } catch (Exception e) {
                     Toast.makeText(MainActivity.this, "تعذر تجهيز صورة الفاتورة: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 }
