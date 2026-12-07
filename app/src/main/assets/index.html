@@ -37,7 +37,7 @@ const seedFiveMl=[
 {id:'m5-althea',name:'Dr. Althea 345 Relief Cream',size:'Mini · 5ml',category:'mini',price:150,cost:0,stock:0,desc:'Mini size · 5ml',img:'',active:true},
 {id:'m5-seoul',name:'Seoul 1988',size:'Mini · 5ml',category:'mini',price:150,cost:0,stock:0,desc:'Mini size · 5ml',img:'',active:true},
 {id:'m5-tirtir',name:'Tirtir Ceramic Milk',size:'Mini · 5ml',category:'mini',price:250,cost:0,stock:0,desc:'Mini size · 5ml',img:'',active:true},
-{id:'m5-anua',name:'Anua',size:'Mini · 5ml',category:'mini',price:200,cost:0,stock:0,desc:'Mini size · 5ml',img:'',active:false}];
+{id:'m5-anua',name:'Anua',size:'Mini · 5ml',category:'mini',price:200,cost:0,stock:0,desc:'Mini size · 5ml',img:'',active:true}];
 let db=load(),view='store',filter='all',cart=[];function load(){let d;try{d=JSON.parse(localStorage.getItem(KEY))}catch{}if(!d)d={products:[...seedProducts,...seedFiveMl].map(p=>({...p})),orders:[],expenses:[],routines:[],moves:[],settings:{store:'Sakura Cosmetics',whatsapp:WA,shipping:{...shipping}}};if(!Array.isArray(d.products))d.products=[];d.settings=d.settings||{};for(const p of seedFiveMl){let existing=d.products.find(x=>x.id===p.id);if(!existing)d.products.push({...p});}if(!d.settings.fiveMlStoreVisibleConfigured){for(const p of d.products)if(String(p.id||'').startsWith('m5-'))p.active=true;d.settings.fiveMlStoreVisibleConfigured=true;}return d}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));updateCartBadge();if(cloudUser)queueCloudSave()};
 function queueCloudSave(){clearTimeout(cloudTimer);cloudTimer=setTimeout(syncSakuraCloud,700)}
