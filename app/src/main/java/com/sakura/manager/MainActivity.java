@@ -98,6 +98,21 @@ public class MainActivity extends Activity {
     }
 
     private class SakuraBridge {
+        @JavascriptInterface public void openWhatsApp(String phone, String message) {
+            runOnUiThread(() -> {
+                try {
+                    String digits = phone == null ? "" : phone.replaceAll("[^0-9]", "");
+                    if (digits.startsWith("0")) digits = "20" + digits.substring(1);
+                    if (digits.isEmpty()) throw new Exception("رقم واتساب غير صحيح");
+                    Uri uri = Uri.parse("https://api.whatsapp.com/send?phone=" + digits + "&text=" + Uri.encode(message == null ? "" : message));
+                    Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                    startActivity(intent);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "تعذر فتح واتساب: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
         @JavascriptInterface public void saveJson(String fileName, String json) {
             runOnUiThread(() -> {
                 try {
