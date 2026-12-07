@@ -123,6 +123,9 @@ public class MainActivity extends Activity {
                     send.setType("image/jpeg");
                     send.putExtra(Intent.EXTRA_STREAM, imageUri);
                     send.putExtra(Intent.EXTRA_TEXT, caption == null ? "Sakura Cosmetics invoice" : caption);
+                    // Open the fixed Sakura WhatsApp destination; the user confirms Send manually.
+                    send.putExtra("jid", "201113051389@s.whatsapp.net");
+                    send.putExtra(Intent.EXTRA_PHONE_NUMBER, "201113051389");
                     send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
                     send.setClipData(ClipData.newUri(getContentResolver(), "Sakura invoice", imageUri));
                     boolean whatsappAvailable = false;
