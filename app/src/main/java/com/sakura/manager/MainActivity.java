@@ -167,6 +167,29 @@ public class MainActivity extends Activity {
             });
         }
 
+        @JavascriptInterface public void saveBase64File(String fileName, String base64, String mimeType) {
+            runOnUiThread(() -> {
+                try {
+                    String safeName = (fileName == null ? "sakura-report.xlsx" : fileName).replaceAll("[^a-zA-Z0-9._-]", "_");
+                    if (!safeName.toLowerCase().endsWith(".xlsx")) safeName += ".xlsx";
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.Downloads.DISPLAY_NAME, safeName);
+                    values.put(MediaStore.Downloads.MIME_TYPE, mimeType == null ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : mimeType);
+                    values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Sakura Manager");
+                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                    if (uri == null) throw new Exception("تعذر إنشاء الملف");
+                    byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                    try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                        if (out == null) throw new Exception("تعذر فتح الملف");
+                        out.write(bytes);
+                    }
+                    Toast.makeText(MainActivity.this, "تم حفظ ملف Excel في Downloads/Sakura Manager", Toast.LENGTH_LONG).show();
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "فشل حفظ Excel: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
         @JavascriptInterface public void saveJson(String fileName, String json) {
             runOnUiThread(() -> {
                 try {
