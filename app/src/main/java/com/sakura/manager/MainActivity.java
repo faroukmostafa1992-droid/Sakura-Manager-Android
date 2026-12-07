@@ -3,6 +3,7 @@ package com.sakura.manager;
 import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.ClipData;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -122,7 +123,8 @@ public class MainActivity extends Activity {
                     send.setType("image/jpeg");
                     send.putExtra(Intent.EXTRA_STREAM, imageUri);
                     send.putExtra(Intent.EXTRA_TEXT, caption == null ? "Sakura Cosmetics invoice" : caption);
-                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    send.setClipData(ClipData.newUri(getContentResolver(), "Sakura invoice", imageUri));
                     boolean whatsappAvailable = false;
                     if (getPackageManager().getLaunchIntentForPackage("com.whatsapp") != null) {
                         send.setPackage("com.whatsapp");
@@ -132,9 +134,14 @@ public class MainActivity extends Activity {
                         whatsappAvailable = true;
                     }
                     if (whatsappAvailable) {
-                        startActivity(send);
+                        try {
+                            startActivity(send);
+                        } catch (Exception directError) {
+                            send.setPackage(null);
+                            startActivity(Intent.createChooser(send, "اختار WhatsApp لإرسال صورة الفاتورة"));
+                        }
                     } else {
-                        startActivity(Intent.createChooser(send, "فتح الفاتورة عبر تطبيق مشاركة"));
+                        startActivity(Intent.createChooser(send, "اختار WhatsApp لإرسال صورة الفاتورة"));
                     }
                 } catch (Exception e) {
                     Toast.makeText(MainActivity.this, "تعذر تجهيز صورة الفاتورة: " + e.getMessage(), Toast.LENGTH_LONG).show();
