@@ -152,6 +152,17 @@ public class MainActivity extends Activity {
             });
         }
 
+        @JavascriptInterface public void openWhatsAppText(String url) {
+            runOnUiThread(() -> {
+                try {
+                    if (url == null || !url.startsWith("https://wa.me/")) throw new Exception("رابط واتساب غير صالح");
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "تعذر فتح WhatsApp: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
         @JavascriptInterface public void openWhatsApp(String phone, String message) {
             runOnUiThread(() -> {
                 try {
