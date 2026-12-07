@@ -1,107 +1,38 @@
-name: Build Sakura Manager Offline APK
-
+name: Build Sakura Manager APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [ main ]
     paths:
-      - 'Sakura_Manager_Android_Offline_Project_v1.2.zip'
-      - 'Sakura_Manager_Offline.html'
+      - 'app/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
       - '.github/workflows/build-apk.yml'
-
 permissions:
-  contents: write
-
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Extract offline Android project
-        run: |
-          unzip -q Sakura_Manager_Android_Offline_Project_v1.2.zip
-          test -f SakuraAndroid/app/src/main/assets/index.html
-          cp Sakura_Manager_Offline.html SakuraAndroid/app/src/main/assets/index.html
-          echo 'Embedded latest offline manager source:'
-          wc -c SakuraAndroid/app/src/main/assets/index.html
-          test -f SakuraAndroid/app/src/main/AndroidManifest.xml
-          # Create a custom Sakura launcher icon for the installed app.
-          mkdir -p SakuraAndroid/app/src/main/res/drawable
-          cat > SakuraAndroid/app/src/main/res/drawable/ic_launcher.xml <<'XML'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#F9E7ED" android:pathData="M0,0h108v108h-108z"/>
-              <path android:fillColor="#FFF9F7" android:pathData="M54,5a49,49 0,1 0,0 98a49,49 0,1 0,0 -98z"/>
-              <path android:fillColor="#F4C5D3" android:pathData="M54,15c7,0 11,10 7,19 -2,5 -5,8 -7,10 -2,-2 -5,-5 -7,-10 -4,-9 0,-19 7,-19z"/>
-          <group android:rotation="72" android:pivotX="54" android:pivotY="54"><path android:fillColor="#F4C5D3" android:pathData="M54,15c7,0 11,10 7,19 -2,5 -5,8 -7,10 -2,-2 -5,-5 -7,-10 -4,-9 0,-19 7,-19z"/></group>
-          <group android:rotation="144" android:pivotX="54" android:pivotY="54"><path android:fillColor="#F4C5D3" android:pathData="M54,15c7,0 11,10 7,19 -2,5 -5,8 -7,10 -2,-2 -5,-5 -7,-10 -4,-9 0,-19 7,-19z"/></group>
-          <group android:rotation="216" android:pivotX="54" android:pivotY="54"><path android:fillColor="#F4C5D3" android:pathData="M54,15c7,0 11,10 7,19 -2,5 -5,8 -7,10 -2,-2 -5,-5 -7,-10 -4,-9 0,-19 7,-19z"/></group>
-          <group android:rotation="288" android:pivotX="54" android:pivotY="54"><path android:fillColor="#F4C5D3" android:pathData="M54,15c7,0 11,10 7,19 -2,5 -5,8 -7,10 -2,-2 -5,-5 -7,-10 -4,-9 0,-19 7,-19z"/></group>
-          <path android:fillColor="#C86F8C" android:pathData="M54,43a7,7 0,1 0,0.01 0z"/>
-          <path android:fillColor="#E8B85C" android:pathData="M51,51a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z"/>
-          </vector>
-          XML
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          p=Path('SakuraAndroid/app/src/main/AndroidManifest.xml')
-          s=p.read_text()
-          if re.search(r'android:icon="[^"]+"',s):
-              s=re.sub(r'android:icon="[^"]+"','android:icon="@drawable/ic_launcher"',s,count=1)
-          else:
-              s=s.replace('<application','<application android:icon="@drawable/ic_launcher"',1)
-          p.write_text(s)
-          PY
-
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: ''
-
+      - uses: android-actions/setup-android@v4
       - name: Install Android SDK 35
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
-      - name: Build APK
-        working-directory: SakuraAndroid
-        run: |
-          for attempt in 1 2 3 4; do
-            gradle --no-daemon --max-workers=2 assembleDebug && exit 0
-            echo "Gradle build attempt $attempt failed; retrying after a short wait"
-            sleep 20
-          done
-          exit 1
-
+      - name: Build debug APK
+        run: gradle --no-daemon --max-workers=2 assembleDebug
       - name: Verify APK
-        run: |
-          test -s SakuraAndroid/app/build/outputs/apk/debug/app-debug.apk
-          ls -lh SakuraAndroid/app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        run: test -s app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
         with:
-          name: Sakura-Manager-Offline-APK
-          path: SakuraAndroid/app/build/outputs/apk/debug/app-debug.apk
+          name: Sakura-Manager-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publish APK release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: offline-apk-${{ github.run_number }}
-          name: Sakura Manager Offline APK ${{ github.run_number }}
-          files: SakuraAndroid/app/build/outputs/apk/debug/app-debug.apk
-          make_latest: true
