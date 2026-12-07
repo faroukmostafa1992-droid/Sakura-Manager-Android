@@ -36,7 +36,15 @@ public class MainActivity extends Activity {
         settings.setUseWideViewPort(true);
         settings.setSupportZoom(false);
         webView.addJavascriptInterface(new SakuraBridge(), "SakuraAndroid");
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleExternalUrl(url);
+            }
+
+            @Override public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                return handleExternalUrl(request.getUrl().toString());
+            }
+        });
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
@@ -50,6 +58,43 @@ public class MainActivity extends Activity {
             }
         });
         webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    private boolean handleExternalUrl(String url) {
+        if (url == null) return false;
+        Uri uri = Uri.parse(url);
+        String scheme = uri.getScheme();
+        if (scheme == null) return false;
+
+        if ("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme)
+                || "file".equalsIgnoreCase(scheme) || "about".equalsIgnoreCase(scheme)) {
+            return false;
+        }
+
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+            return true;
+        } catch (Exception ignored) {
+            if ("whatsapp".equalsIgnoreCase(scheme) && "send".equalsIgnoreCase(uri.getHost())) {
+                String phone = uri.getQueryParameter("phone");
+                String message = uri.getQueryParameter("text");
+                if (phone != null && !phone.trim().isEmpty()) {
+                    Uri fallback = Uri.parse("https://wa.me/" + phone.replaceAll("[^0-9]", "")
+                            + "?text=" + Uri.encode(message == null ? "" : message));
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, fallback));
+                        return true;
+                    } catch (Exception ignoredAgain) {
+                        Toast.makeText(this, "تعذر فتح واتساب. تأكد من تثبيت WhatsApp أو WhatsApp Business.", Toast.LENGTH_LONG).show();
+                        return true;
+                    }
+                }
+            }
+            Toast.makeText(this, "لا يوجد تطبيق لفتح هذا الرابط.", Toast.LENGTH_LONG).show();
+            return true;
+        }
     }
 
     private class SakuraBridge {
