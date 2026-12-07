@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#eaa8b8">
+<title>Sakura Cosmetics — Offline Store & Manager</title>
+<style>
+:root{--rose:#c86d88;--rose2:#eaa8b8;--pink:#f8e5ea;--cream:#fffaf5;--ink:#43353a;--muted:#897b80;--line:#eadde0;--white:#fff;--green:#638a74;--red:#ba6269;--shadow:0 12px 35px #b67c8b16}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;border:0}a{color:inherit;text-decoration:none}.app{min-height:100vh}.top{background:linear-gradient(135deg,#f9e8ed,#fffaf5 72%);padding:22px 18px 16px;border-bottom:1px solid var(--line)}.toprow{max-width:1100px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;gap:12px;align-items:center}.logo{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#fff;border:1px solid #efcad5;color:var(--rose);font-size:26px;box-shadow:var(--shadow)}.brand h1{margin:0;font-size:22px;letter-spacing:1.3px}.brand small{display:block;color:var(--muted);font-size:11px;letter-spacing:2px;margin-top:2px}.pill{background:#fff8;border:1px solid #efd2db;color:#985367;border-radius:999px;padding:8px 12px;font-size:12px;white-space:nowrap}.nav{max-width:1100px;margin:15px auto 0;display:flex;gap:8px;overflow:auto;padding-bottom:2px}.nav button{padding:10px 14px;border-radius:999px;background:#fff;border:1px solid var(--line);color:var(--ink);white-space:nowrap;font-size:13px}.nav button.active{background:var(--rose);color:white;border-color:var(--rose)}main{max-width:1100px;margin:auto;padding:18px}.hero{border-radius:24px;background:linear-gradient(135deg,#edc2ce,#fff1f3 60%,#fffaf4);padding:28px;position:relative;overflow:hidden;margin-bottom:18px}.hero:after{content:"✿";position:absolute;left:10px;bottom:-32px;font-size:160px;color:#cc8297;opacity:.14}.hero h2{font-size:clamp(24px,5vw,40px);margin:0 0 10px;font-weight:700}.hero p{max-width:540px;color:#745d65;line-height:1.8;margin:0 0 18px}.btn{padding:11px 16px;border-radius:12px;background:var(--rose);color:white;font-weight:650;box-shadow:0 4px 12px #c86d8825}.btn.alt{background:#fff;color:var(--rose);border:1px solid #e7bcc9;box-shadow:none}.btn.dark{background:var(--ink)}.btn.danger{background:#fff;color:var(--red);border:1px solid #f0c9cc;box-shadow:none}.btn.small{padding:7px 10px;border-radius:9px;font-size:12px}.btn:disabled{opacity:.5;cursor:not-allowed}.section-head{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:22px 0 12px}.section-head h2{margin:0;font-size:20px}.section-head p{color:var(--muted);font-size:12px;margin:4px 0 0}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.product{background:white;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow);display:flex;flex-direction:column}.product .pic{height:155px;background:linear-gradient(135deg,#fff1f5,#f6e6e9);display:grid;place-items:center;position:relative;overflow:hidden}.product .pic:after{content:"S";font-family:serif;font-size:100px;color:#d68fa4;opacity:.14;position:absolute}.product img{width:100%;height:100%;object-fit:contain;position:relative;z-index:1;padding:8px}.pic .empty{font-size:42px;position:relative;z-index:1;color:#b7798e}.pbody{padding:13px;display:flex;flex-direction:column;gap:7px;flex:1}.product h3{font-size:14px;margin:0;direction:ltr;text-align:right}.product .sub{font-size:11px;color:var(--muted)}.price{font-weight:750;color:var(--rose);font-size:17px}.stockline{font-size:11px;color:var(--muted)}.pbody .btn{margin-top:auto}.catbar{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}.catbar button{background:white;border:1px solid var(--line);border-radius:999px;padding:8px 13px}.catbar button.selected{background:var(--pink);color:#9c526b;border-color:#e5bac7}.routinegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.routine{background:white;border:1px solid var(--line);border-radius:18px;overflow:hidden}.routine .rimg{height:120px;background:linear-gradient(120deg,#f6dce4,#fff6ee);display:grid;place-items:center;font-size:34px;color:#c57c91}.routine .rbody{padding:14px}.routine h3{margin:0 0 6px}.routine p{margin:0;color:var(--muted);font-size:12px;line-height:1.7}.cartfloat{position:fixed;bottom:18px;left:18px;z-index:10;border-radius:999px;background:var(--ink);color:white;padding:13px 17px;box-shadow:0 10px 30px #32252b40}.panel{background:white;border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:var(--shadow);margin-bottom:14px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px}.stat label{font-size:12px;color:var(--muted)}.stat strong{display:block;font-size:23px;margin-top:8px;color:var(--rose)}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:620px}th,td{padding:10px;border-bottom:1px solid var(--line);text-align:right;font-size:13px}th{background:#fff5f7;color:#845466;font-size:12px}.formgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.field{display:flex;flex-direction:column;gap:5px}.field label{font-size:12px;color:var(--muted)}input,select,textarea{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff;color:var(--ink);min-width:0}textarea{min-height:80px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.modal{position:fixed;inset:0;background:#33232c75;display:none;align-items:center;justify-content:center;padding:14px;z-index:20}.modal.open{display:flex}.modalbox{background:var(--cream);width:min(680px,100%);max-height:92vh;overflow:auto;border-radius:20px;padding:18px;box-shadow:0 20px 50px #0003}.modalbox h2{margin-top:0}.toast{position:fixed;top:15px;left:15px;z-index:30;background:var(--ink);color:white;border-radius:12px;padding:12px 16px;opacity:0;transform:translateY(-8px);transition:.2s;pointer-events:none}.toast.show{opacity:1;transform:none}.badge{display:inline-block;border-radius:999px;background:#f6e4e9;padding:4px 8px;font-size:11px;color:#9c536a}.emptybox{text-align:center;padding:28px;color:var(--muted)}.footer{text-align:center;color:var(--muted);font-size:11px;padding:30px}.hidden{display:none!important}.offline{font-size:11px;color:#5e806e}.money{direction:ltr;display:inline-block}.cartrow{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:10px 0;gap:10px}.qty{display:flex;gap:6px;align-items:center}.qty button{width:28px;height:28px;border-radius:8px;background:var(--pink);color:#965267}.muted{color:var(--muted)}
+
+.invoice{background:#fff;border:1px solid #f0dbe2;border-radius:18px;padding:18px;color:#43353a}.invhead{display:flex;justify-content:space-between;align-items:center;gap:10px}.invbrand{font-family:Georgia,serif;color:#c86d88;font-size:24px;font-weight:bold;letter-spacing:1px}.invsub{font-size:10px;color:#99858b;letter-spacing:1.6px}.invtag{background:#faedf1;color:#a85e77;border-radius:999px;padding:8px 11px;font-size:11px;font-weight:700}.invnum{display:flex;justify-content:space-between;border-bottom:1px solid #f0dbe2;padding:14px 0;margin:10px 0}.invcustomer{background:#fff6f8;border:1px solid #f4e3e8;border-radius:12px;padding:12px;line-height:1.8;font-size:13px}.invtable{min-width:0;width:100%;margin:14px 0;border-collapse:collapse}.invtable th,.invtable td{padding:9px 5px;font-size:12px;border-bottom:1px solid #f3e8eb}.invtotals{max-width:330px;margin-right:auto}.invtotals>div{display:flex;justify-content:space-between;padding:9px 3px;font-size:13px}.invtotals .grand{border-top:1px solid #ead6de;color:#b45f7a;font-size:16px;font-weight:800}.invfoot{text-align:center;color:#bd7189;padding:16px 0 4px;font-family:Georgia,serif}
+@media(max-width:760px){main{padding:13px}.cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.product .pic{height:140px}.stats{grid-template-columns:repeat(2,1fr)}.routinegrid{grid-template-columns:1fr}.hero{padding:22px}.nav{margin-inline:12px}.formgrid{grid-template-columns:1fr}.toprow{align-items:flex-start}.brand h1{font-size:19px}.pill{font-size:10px;padding:7px 9px}}
+
+#authGate{position:fixed;inset:0;z-index:1000;background:linear-gradient(135deg,#f9e8ed,#fffaf5);display:none;align-items:center;justify-content:center;padding:22px}
+#authGate.show{display:flex}.authbox{width:min(420px,100%);background:#fff;border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:var(--shadow)}.authbox h2{margin:0 0 8px;color:var(--rose)}.authbox p{color:var(--muted);font-size:13px;line-height:1.7}.authbox .field{margin:12px 0}.cloudstatus{font-size:12px;color:var(--green);margin-top:8px}
+</style></head><body><div id="authGate"><div class="authbox"><div class="logo" style="margin-bottom:14px">✿</div><h2>SAKURA MANAGER</h2><p>تسجيل دخول خاص لإدارة بيانات المتجر ومزامنتها بأمان.</p><form id="authForm"><div class="field"><label>البريد الإلكتروني</label><input id="authEmail" type="email" autocomplete="username" required></div><div class="field"><label>كلمة المرور</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required></div><button class="btn" style="width:100%" type="submit">تسجيل الدخول</button></form><button class="btn alt" style="width:100%;margin-top:9px" onclick="registerSakuraAdmin()">إنشاء حساب المدير لأول مرة</button><p id="authMessage"></p></div></div><div class="app">
+<header class="top"><div class="toprow"><div class="brand"><div class="logo">✿</div><div><h1>SAKURA COSMETICS</h1><small>KOREAN BEAUTY · EGYPT</small></div></div><div class="pill">🌸 Beauty, softly</div></div><nav class="nav" id="nav"></nav></header>
+<main id="main"></main><button id="cartFloat" class="cartfloat hidden" onclick="openCart()">🛍️ السلة <span id="cartcount">0</span></button><div class="footer">Sakura Cosmetics · Made with care ✿ <span class="offline">· Offline mode</span></div></div>
+<div class="modal" id="modal" onclick="if(event.target===this)closeModal()"><div class="modalbox" id="modalbox"></div></div><div class="toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SAKURA_SUPABASE_URL="https://eeqjwtkyoyfwxxjsmbyr.supabase.co";const SAKURA_SUPABASE_KEY="sb_publishable_mQknpurUlbZGphFLCRatYA_jFuHGq5P";let cloudClient=null,cloudUser=null,cloudRevision=0,cloudTimer=null,cloudSyncing=false;
+const KEY='sakura_offline_v3';const WA='201113051389';const shipping={'القاهرة / الجيزة':70,'الدلتا / الإسكندرية / مدن القناة':85,'بني سويف / الفيوم / المنيا':85,'أسيوط / سوهاج / قنا':95,'الأقصر / أسوان':100,'الساحل / مرسى مطروح':130,'شرم الشيخ / الغردقة / الوادي الجديد':130,'شمال سيناء':160};
+const seedProducts=[
+{id:'m-arencia',name:'Arencia Booster Shot',size:'Mini · 10ml',category:'mini',price:350,cost:100,stock:0,desc:'Mini size · 10ml',img:''},
+{id:'m-althea',name:'Dr. Althea 345 Relief Cream',size:'Mini · 10ml',category:'mini',price:250,cost:80,stock:0,desc:'Mini size · 10ml',img:''},
+{id:'m-seoul',name:'Seoul 1988',size:'Mini · 10ml',category:'mini',price:250,cost:80,stock:0,desc:'Mini size · 10ml',img:''},
+{id:'m-tirtir',name:'Tirtir Ceramic Milk',size:'Mini · 10ml',category:'mini',price:400,cost:120,stock:0,desc:'Mini size · 10ml',img:''},
+{id:'m-anua',name:'Anua',size:'Mini · 10ml',category:'mini',price:350,cost:100,stock:0,desc:'Mini size · 10ml',img:''},
+{id:'f-arencia',name:'Arencia Booster Shot',size:'Full Size',category:'full',price:750,cost:300,stock:0,desc:'Full size',img:''},
+{id:'f-althea',name:'Dr. Althea Relief Cream',size:'Full Size',category:'full',price:850,cost:300,stock:0,desc:'Full size',img:''},
+{id:'f-anua',name:'Anua',size:'Full Size',category:'full',price:800,cost:300,stock:0,desc:'Full size',img:''},
+{id:'f-tirtir',name:'Tirtir Ceramic Milk',size:'Full Size',category:'full',price:1300,cost:400,stock:0,desc:'Full size',img:''},
+{id:'f-seoul',name:'Seoul 1988',size:'Full Size',category:'full',price:700,cost:250,stock:0,desc:'Full size',img:''}];
+let db=load(),view='store',filter='all',cart=[];function load(){try{let d=JSON.parse(localStorage.getItem(KEY));if(d)return d}catch{}return{products:seedProducts.map(p=>({...p})),orders:[],expenses:[],routines:[],moves:[],settings:{store:'Sakura Cosmetics',whatsapp:WA,shipping:{...shipping}}}}
+function save(){localStorage.setItem(KEY,JSON.stringify(db));updateCartBadge();if(cloudUser)queueCloudSave()};
+function queueCloudSave(){clearTimeout(cloudTimer);cloudTimer=setTimeout(syncSakuraCloud,700)}
+async function syncSakuraCloud(){if(!cloudClient||!cloudUser||cloudSyncing)return;cloudSyncing=true;try{let next=cloudRevision+1;let {error}=await cloudClient.from('sakura_app_state').upsert({owner_id:cloudUser.id,state:db,revision:next,updated_at:new Date().toISOString()},{onConflict:'owner_id'});if(error)throw error;cloudRevision=next;setCloudMessage('متصل — تمت مزامنة البيانات');}catch(e){setCloudMessage('تعذرت المزامنة: '+(e.message||'تحقق من الإنترنت'));}finally{cloudSyncing=false}}
+function setCloudMessage(t){let e=document.getElementById('cloudMessage');if(e)e.textContent=t}
+function showAuthGate(show){document.getElementById('authGate').classList.toggle('show',!!show)}
+async function activateSakuraUser(user){cloudUser=user;setCloudMessage('جاري تحميل بيانات الحساب…');let {data,error}=await cloudClient.from('sakura_app_state').select('state,revision').eq('owner_id',user.id).maybeSingle();if(error)throw error;if(data&&data.state){db={...db,...data.state};cloudRevision=Number(data.revision||1);localStorage.setItem(KEY,JSON.stringify(db));}else{cloudRevision=0;await syncSakuraCloud()}showAuthGate(false);nav();render();updateCartBadge();setCloudMessage('متصل — '+(user.email||'حساب المدير'))}
+async function initSakuraCloud(){try{if(!window.supabase?.createClient)throw new Error('تعذر تحميل مكتبة الاتصال');cloudClient=window.supabase.createClient(SAKURA_SUPABASE_URL,SAKURA_SUPABASE_KEY);let {data,error}=await cloudClient.auth.getSession();if(error)throw error;if(data.session)await activateSakuraUser(data.session.user);else showAuthGate(true);cloudClient.auth.onAuthStateChange(async(_event,session)=>{if(session){try{await activateSakuraUser(session.user)}catch(e){document.getElementById('authMessage').textContent=e.message||'فشل تحميل البيانات'}}else{cloudUser=null;showAuthGate(true)}})}catch(e){showAuthGate(true);document.getElementById('authMessage').textContent='تعذر الاتصال بالخادم: '+(e.message||'تحقق من الإنترنت')}}
+document.addEventListener('DOMContentLoaded',()=>{initSakuraCloud();let f=document.getElementById('authForm');f.addEventListener('submit',async e=>{e.preventDefault();let msg=document.getElementById('authMessage');msg.textContent='جاري تسجيل الدخول…';let {error}=await cloudClient.auth.signInWithPassword({email:document.getElementById('authEmail').value.trim(),password:document.getElementById('authPassword').value});msg.textContent=error?(error.message||'فشل تسجيل الدخول'):'تم تسجيل الدخول'});});
+async function registerSakuraAdmin(){if(!cloudClient)return;let email=document.getElementById('authEmail').value.trim(),password=document.getElementById('authPassword').value;if(!email||password.length<6){document.getElementById('authMessage').textContent='اكتب البريد الإلكتروني وكلمة مرور 6 أحرف على الأقل';return}let {error}=await cloudClient.auth.signUp({email,password});document.getElementById('authMessage').textContent=error?(error.message||'فشل إنشاء الحساب'):'تم إنشاء الحساب. راجع بريدك لتأكيد التسجيل ثم سجل الدخول.'}
+async function logoutSakura(){if(cloudClient)await cloudClient.auth.signOut()}
+function money(n){return Number(n||0).toLocaleString('en-EG')+' EGP'}function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}function toast(m){let t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200)}function updateCartBadge(){document.getElementById('cartcount').textContent=cart.reduce((a,x)=>a+x.qty,0);document.getElementById('cartFloat').classList.toggle('hidden',view!=='store'||!cart.length)}
+const tabs=[['store','المتجر'],['dashboard','نظرة عامة'],['products','المنتجات'],['orders','الطلبات'],['inventory','المخزون'],['routines','الروتينات'],['expenses','المصروفات'],['reports','التقارير'],['settings','الإعدادات']];function nav(){document.getElementById('nav').innerHTML=tabs.map(([id,t])=>`<button class="${view===id?'active':''}" onclick="go('${id}')">${t}</button>`).join('')}function go(v){view=v;nav();render();updateCartBadge()}
+function imgblock(p){return p.img?`<img src="${p.img}" alt="${esc(p.name)}">`:`<span class="empty">✿</span>`}
+function render(){let m=document.getElementById('main');if(view==='store')m.innerHTML=storePage();else if(view==='dashboard')m.innerHTML=dashboard();else if(view==='products')m.innerHTML=productsPage();else if(view==='orders')m.innerHTML=ordersPage();else if(view==='inventory')m.innerHTML=inventoryPage();else if(view==='routines')m.innerHTML=routinesPage();else if(view==='expenses')m.innerHTML=expensesPage();else if(view==='reports')m.innerHTML=reportsPage();else if(view==='settings')m.innerHTML=settingsPage()}
+function storePage(){let shown=db.products.filter(p=>filter==='all'||p.category===filter);return `<section class="hero"><h2>Find your little beauty ritual ✿</h2><p>Discover authentic Korean skincare, thoughtful mini sizes and everyday favorites — curated with love.</p><button class="btn" onclick="document.getElementById('products-section').scrollIntoView({behavior:'smooth'})">SHOP COLLECTION</button></section><div class="section-head"><div><h2>Shop the collection</h2><p>Choose your favorites and add them to your bag</p></div><span class="badge">${db.products.length} products</span></div><div class="catbar"><button class="${filter==='all'?'selected':''}" onclick="setFilter('all')">All</button><button class="${filter==='mini'?'selected':''}" onclick="setFilter('mini')">Mini Sizes · 10ml</button><button class="${filter==='full'?'selected':''}" onclick="setFilter('full')">Full Size</button></div><div class="cards" id="products-section">${shown.map(p=>`<article class="product"><div class="pic">${imgblock(p)}</div><div class="pbody"><h3>${esc(p.name)}</h3><div class="sub">${esc(p.size)}</div><div class="price">${money(p.price)}</div><div class="stockline">${p.stock>0?'Available':'Stock not set'}</div><button class="btn small" onclick="addCart('${p.id}')">Add to bag</button></div></article>`).join('')||'<div class="emptybox">No products here yet.</div>'}</div><div class="section-head"><div><h2>Beauty routines</h2><p>Curated steps for your skin</p></div><button class="btn alt small" onclick="go('routines')">See routines</button></div><div class="routinegrid">${db.routines.slice(0,3).map(r=>routineCard(r)).join('')||'<div class="emptybox">Routines will appear here when added from Manager.</div>'}</div>`}
+function setFilter(f){filter=f;render()};function addCart(id){let p=db.products.find(x=>x.id===id);if(!p)return;let item=cart.find(x=>x.id===id);if(item)item.qty++;else cart.push({id,qty:1});updateCartBadge();toast('Added to bag ✿')}
+function dashboard(){let delivered=db.orders.filter(o=>o.status==='Delivered'),sales=delivered.reduce((s,o)=>s+o.items.reduce((a,i)=>a+i.qty*i.price,0),0),cost=delivered.reduce((s,o)=>s+o.items.reduce((a,i)=>a+i.qty*i.cost,0),0),ex=db.expenses.reduce((s,e)=>s+e.amount,0),low=db.products.filter(p=>p.stock<=3);return `<h2 style="margin-top:0">Dashboard <span class="badge">Local · Offline</span></h2><div class="stats"><div class="stat"><label>Product Sales · Delivered only</label><strong>${money(sales)}</strong></div><div class="stat"><label>Gross product profit</label><strong>${money(sales-cost)}</strong></div><div class="stat"><label>Expenses</label><strong>${money(ex)}</strong></div><div class="stat"><label>Net profit</label><strong>${money(sales-cost-ex)}</strong></div></div><div class="section-head"><div><h2>Quick actions</h2><p>Manage your store from here</p></div></div><div class="actions"><button class="btn" onclick="go('products')">＋ Add product</button><button class="btn alt" onclick="go('orders')">View orders (${db.orders.length})</button><button class="btn alt" onclick="go('inventory')">Stock movements</button><button class="btn alt" onclick="go('expenses')">Add expense</button></div><div class="panel"><h3>Low stock alert</h3>${low.length?low.map(p=>`<p>• ${esc(p.name)} — ${p.stock} left</p>`).join(''):'No low-stock products currently.'}</div><div class="panel"><h3>Order status summary</h3><div class="actions">${['New','Confirmed','Preparing','Out for Delivery','Delivered','Cancelled'].map(s=>`<span class="badge">${s}: ${db.orders.filter(o=>o.status===s).length}</span>`).join('')}</div></div>`}
+function productsPage(){return `<div class="section-head"><div><h2>Products</h2><p>Prices, costs, images, stock and sizes</p></div><button class="btn" onclick="productForm()">＋ Add product</button></div><div class="panel tablewrap"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Cost</th><th>Stock</th><th>Actions</th></tr></thead><tbody>${db.products.map(p=>`<tr><td>${esc(p.name)}<br><small>${esc(p.size)}</small></td><td>${p.category==='mini'?'Mini 10ml':'Full Size'}</td><td>${money(p.price)}</td><td>${money(p.cost)}</td><td>${p.stock}</td><td><button class="btn alt small" onclick="productForm('${p.id}')">Edit</button> <button class="btn danger small" onclick="deleteProduct('${p.id}')">Delete</button></td></tr>`).join('')}</tbody></table></div>`}
+function productForm(id){let p=db.products.find(x=>x.id===id)||{name:'',size:'Mini · 10ml',category:'mini',price:0,cost:0,stock:0,desc:'',img:''};openModal(`<h2>${id?'Edit product':'Add product'}</h2><form id="pf" class="formgrid"><div class="field"><label>Name</label><input name="name" value="${esc(p.name)}" required></div><div class="field"><label>Category</label><select name="category"><option value="mini" ${p.category==='mini'?'selected':''}>Mini Sizes · 10ml</option><option value="full" ${p.category==='full'?'selected':''}>Full Size</option></select></div><div class="field"><label>Size / variant</label><input name="size" value="${esc(p.size)}"></div><div class="field"><label>Sale price EGP</label><input name="price" type="number" min="0" value="${p.price}" required></div><div class="field"><label>Unit cost EGP</label><input name="cost" type="number" min="0" value="${p.cost}"></div><div class="field"><label>Stock quantity</label><input name="stock" type="number" min="0" value="${p.stock}"></div><div class="field"><label>Product image (stored locally)</label><input name="image" type="file" accept="image/*"></div><div class="field"><label>Description</label><textarea name="desc">${esc(p.desc)}</textarea></div><div class="actions" style="grid-column:1/-1"><button class="btn" type="submit">Save product</button><button type="button" class="btn alt" onclick="closeModal()">Cancel</button></div></form>`);document.getElementById('pf').onsubmit=async e=>{e.preventDefault();let f=e.target,im=p.img||'';if(f.elements.namedItem("image").files[0])im=await fileData(f.elements.namedItem("image").files[0]);let val={id:id||('p'+Date.now()),name:f.elements.namedItem("name").value,size:f.elements.namedItem("size").value,category:f.elements.namedItem("category").value,price:+f.elements.namedItem("price").value,cost:+f.elements.namedItem("cost").value,stock:+f.elements.namedItem("stock").value,desc:f.elements.namedItem("desc").value,img:im};if(id){let old=db.products.find(x=>x.id===id);Object.assign(old,val)}else db.products.push(val);save();closeModal();render();toast('Saved')}}
+function deleteProduct(id){if(confirm('Delete this product?')){db.products=db.products.filter(p=>p.id!==id);save();render()}}function fileData(file){return new Promise((res,rej)=>{let r=new FileReader();r.onload=()=>{let im=new Image();im.onload=()=>{let max=1100,scale=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*scale);c.height=Math.round(im.height*scale);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.82))};im.onerror=()=>res(r.result);im.src=r.result};r.onerror=rej;r.readAsDataURL(file)})}
+function ordersPage(){return `<div class="section-head"><div><h2>Orders</h2><p>Sales count only when an order is Delivered. Shipping is excluded.</p></div><button class="btn" onclick="manualOrder()">＋ Manual order</button></div><div class="panel tablewrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Products</th><th>Products total</th><th>Shipping</th><th>Status</th><th>Action</th></tr></thead><tbody>${db.orders.slice().reverse().map(o=>`<tr><td>${o.number}<br><small>${new Date(o.date).toLocaleDateString('en-GB')}</small></td><td>${esc(o.customer.name)}<br>${esc(o.customer.phone)}</td><td>${o.items.map(i=>`${esc(i.name)} ×${i.qty}`).join('<br>')}</td><td>${money(o.productTotal)}</td><td>${money(o.shipping)}</td><td><select onchange="statusChange('${o.id}',this.value)">${['New','Confirmed','Preparing','Out for Delivery','Delivered','Cancelled'].map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select></td><td><button class="btn alt small" onclick="orderDetail('${o.id}')">Details</button> <button class="btn danger small" onclick="deleteOrder('${o.id}')">حذف</button></td></tr>`).join('')||'<tr><td colspan="7" class="emptybox">No orders yet</td></tr>'}</tbody></table></div>`}
+function deleteOrder(id){let o=db.orders.find(x=>x.id===id);if(!o)return;if(!confirm('حذف هذا الطلب؟ إذا كان قد خُصم من المخزون سيتم إرجاع الكميات.'))return;if(o.deducted){for(let i of o.items){let p=db.products.find(x=>x.id===i.id);if(p)p.stock+=Number(i.qty||0);db.moves.push({id:'mv'+Date.now()+Math.random().toString(16).slice(2),date:new Date().toISOString(),product:i.name,type:'Deleted order restore',qty:Number(i.qty||0),order:o.number,note:'Stock restored after order deletion'})}}db.orders=db.orders.filter(x=>x.id!==id);save();render();toast('تم حذف الطلب') }
+function manualOrder(){openModal(`<h2>Manual order</h2><form id="mo"><div class="formgrid"><div class="field"><label>Customer name</label><input name="name" required></div><div class="field"><label>Phone</label><input name="phone"></div><div class="field"><label>Governorate</label><input name="gov"></div><div class="field"><label>Shipping</label><input name="ship" type="number" value="70"></div><div class="field"><label>Products (format product ID:qty, comma separated)</label><input name="items" placeholder="m-arencia:1,f-seoul:1" required></div><div class="field"><label>Address</label><input name="address"></div></div><button class="btn" style="margin-top:12px">Create order</button></form><p class="muted">IDs available in Products page / order will start New.</p>`);document.getElementById('mo').onsubmit=e=>{e.preventDefault();let f=e.target,items=[];f.elements.namedItem("items").value.split(',').forEach(part=>{let [id,q]=part.trim().split(':');let p=db.products.find(x=>x.id===id);if(p&&+q>0)items.push({id,name:p.name,qty:+q,price:p.price,cost:p.cost})});if(!items.length)return toast('No valid items');createOrder({name:f.elements.namedItem("name").value,phone:f.elements.namedItem("phone").value,gov:f.elements.namedItem("gov").value,address:f.elements.namedItem("address").value},items,+f.elements.namedItem("ship").value);closeModal();render()}}
+function statusChange(id,s){let o=db.orders.find(x=>x.id===id);if(!o)return;let deducted=['Confirmed','Preparing','Out for Delivery','Delivered'].includes(s),was=o.deducted||false;if(deducted&&!was){for(let i of o.items){let p=db.products.find(x=>x.id===i.id);if(p&&p.stock<i.qty)return toast('Insufficient stock: '+p.name)}for(let i of o.items){let p=db.products.find(x=>x.id===i.id);if(p)p.stock-=i.qty;db.moves.push({date:new Date().toISOString(),product:i.name,type:'Order deduction',qty:-i.qty,order:o.number})}o.deducted=true}if(s==='Cancelled'&&was){for(let i of o.items){let p=db.products.find(x=>x.id===i.id);if(p)p.stock+=i.qty;db.moves.push({date:new Date().toISOString(),product:i.name,type:'Cancel restore',qty:i.qty,order:o.number})}o.deducted=false}o.status=s;save();render();toast('Order updated')}
+function createOrder(c,items,ship){let total=items.reduce((s,i)=>s+i.price*i.qty,0);let o={id:'o'+Date.now(),number:'SK-'+String(db.orders.length+1).padStart(4,'0'),date:new Date().toISOString(),customer:c,items,productTotal:total,shipping:ship,status:'New',deducted:false};db.orders.push(o);save();toast('Order created');return o}
+function whatsappOrderUrl(o){let lines=['SAKURA COSMETICS','Korean Beauty · Egypt','━━━━━━━━━━━━━━','ORDER CONFIRMATION','Order: '+o.number,'Date: '+new Date(o.date).toLocaleDateString('en-GB'),'','CUSTOMER','Name: '+(o.customer.name||'—'),'Phone: '+(o.customer.phone||'—'),'Address: '+([o.customer.gov,o.customer.address].filter(Boolean).join(' · ')||'—'),'','YOUR ORDER',...o.items.flatMap((i,n)=>[String(n+1).padStart(2,'0')+'. '+i.name,'Size: '+(i.size||'—'),'Qty: '+i.qty,'Price: '+(i.price*i.qty)+' EGP','']), '━━━━━━━━━━━━━━','Products: '+o.productTotal+' EGP','Shipping: '+o.shipping+' EGP','TOTAL: '+(o.productTotal+o.shipping)+' EGP','━━━━━━━━━━━━━━','Thank you for choosing Sakura ♡','Beauty, softly.'];let text=lines.join('\n');let number=String(db.settings.whatsapp||WA).replace(/\D/g,'');if(number.startsWith('0'))number='20'+number.slice(1);return 'https://wa.me/'+number+'?text='+encodeURIComponent(text)}
+function orderDetail(id){let o=db.orders.find(x=>x.id===id);if(!o)return;openModal(`<div class="invoice"><div class="invhead"><div><div class="invbrand">✿ SAKURA</div><div class="invsub">COSMETICS · KOREAN BEAUTY</div></div><div class="invtag">ORDER RECEIPT</div></div><div class="invnum"><strong>${o.number}</strong><span>${new Date(o.date).toLocaleDateString('en-GB')}</span></div><div class="invcustomer"><strong>Customer details</strong><div>${esc(o.customer.name)}</div><div>${esc(o.customer.phone||'—')}</div><div>${esc(o.customer.gov||'')} ${esc(o.customer.address||'')}</div></div><table class="invtable"><thead><tr><th>Product</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead><tbody>${o.items.map(i=>`<tr><td>${esc(i.name)}</td><td>${i.qty}</td><td>${money(i.price)}</td><td>${money(i.price*i.qty)}</td></tr>`).join('')}</tbody></table><div class="invtotals"><div><span>Products subtotal</span><strong>${money(o.productTotal)}</strong></div><div><span>Shipping</span><strong>${money(o.shipping)}</strong></div><div class="grand"><span>Total due</span><strong>${money(o.productTotal+o.shipping)}</strong></div></div><div class="invfoot">Thank you for choosing Sakura ✿<br>Beauty, softly.</div><div class="actions"><button class="btn" onclick="sendOrderWhatsApp('${o.id}')">Send to WhatsApp</button><button class="btn alt" onclick="printInvoice('${o.id}')">Print receipt</button><button class="btn alt" onclick="connectSakuraPrinter()">Connect SC03h</button><button class="btn alt" onclick="closeModal()">Close</button></div></div>`)}
+// SC03h / iPrint BLE support. Web Bluetooth requires HTTPS (or localhost).
+const SAKURA_BLE_SERVICE='0000ae30-0000-1000-8000-00805f9b34fb';
+const SAKURA_BLE_WRITE='0000ae01-0000-1000-8000-00805f9b34fb';
+const SAKURA_BLE_NOTIFY='0000ae02-0000-1000-8000-00805f9b34fb';
+let sakuraPrinterDevice=null,sakuraPrinterServer=null,sakuraPrinterWrite=null,sakuraPrinterConnected=false;
+function sakuraPrinterToast(msg){if(typeof toast==='function')toast(msg);else alert(msg)}
+function sakuraCrc8(bytes){let crc=0;for(const b of bytes){crc^=b;for(let i=0;i<8;i++)crc=(crc&0x80)?((crc<<1)^7):(crc<<1);crc&=255}return crc}
+function sakuraPacket(op,payload=[]){const n=payload.length,out=new Uint8Array(8+n);out.set([0x51,0x78,op,0,n&255,(n>>8)&255]);out.set(payload,6);out[6+n]=sakuraCrc8(payload);out[7+n]=255;return out}
+function sakuraJoinPackets(parts){const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let at=0;for(const p of parts){out.set(p,at);at+=p.length}return out}
+async function connectSakuraPrinter(){
+ if(!window.isSecureContext || !navigator.bluetooth){
+  const why=!window.isSecureContext?'الصفحة مفتوحة من ملف محلي أو عنوان غير آمن. افتحها من HTTPS في Chrome.':'المتصفح الحالي لا يدعم Web Bluetooth. استخدم Chrome على Android.';
+  sakuraPrinterToast(why);return false;
+ }
+ try{
+  sakuraPrinterToast('اختار SC03h-1D17 من نافذة أجهزة Bluetooth');
+  const device=await navigator.bluetooth.requestDevice({
+   filters:[{namePrefix:'SC03h'},{namePrefix:'SC03H'},{services:[SAKURA_BLE_SERVICE]}],
+   optionalServices:[SAKURA_BLE_SERVICE,'0000ae3a-0000-1000-8000-00805f9b34fb']
+  });
+  sakuraPrinterDevice=device;
+  device.addEventListener('gattserverdisconnected',()=>{
+   sakuraPrinterConnected=false;sakuraPrinterServer=null;sakuraPrinterWrite=null;
+   sakuraPrinterToast('اتصال الطابعة انقطع. اضغط Connect SC03h لإعادة الاتصال');
+  });
+  const server=await device.gatt.connect();
+  const services=await server.getPrimaryServices();
+  let writer=null,notifyCount=0;
+  const writable=[];
+  for(const service of services){
+   const chars=await service.getCharacteristics();
+   for(const ch of chars){
+    const uuid=ch.uuid.toLowerCase();
+    if(ch.properties.notify||ch.properties.indicate){
+     try{await ch.startNotifications();notifyCount++;}
+     catch(e){console.warn('Could not subscribe to notification characteristic',uuid,e);}
+    }
+    if(ch.properties.write||ch.properties.writeWithoutResponse){
+     const rank=uuid.endsWith('ae01')?0:uuid.endsWith('ae3b')?1:uuid.endsWith('ae10')?2:3;
+     writable.push({ch,rank,uuid});
+    }
+   }
+  }
+  writable.sort((a,b)=>a.rank-b.rank);
+  writer=writable.length?writable[0].ch:null;
+  if(!writer)throw new Error('اتصلت بالطابعة لكن لم أجد منفذ كتابة Bluetooth متوافقًا');
+  if(!notifyCount)throw new Error('الطابعة لم تسمح بتفعيل قناة الإشعارات المطلوبة للطباعة');
+  sakuraPrinterServer=server;sakuraPrinterWrite=writer;sakuraPrinterConnected=true;
+  sakuraPrinterToast('تم الاتصال بـ '+(device.name||'SC03h')+' — قناة الطباعة جاهزة');
+  return true;
+ }catch(err){
+  sakuraPrinterConnected=false;sakuraPrinterServer=null;sakuraPrinterWrite=null;
+  console.error('SC03h BLE connection failed',err);
+  let msg=err.name==='NotFoundError'?'لم يتم اختيار الطابعة. تأكد أنها مشحونة وقريبة.':err.name==='SecurityError'?'Chrome منع Bluetooth بسبب عنوان الصفحة. افتحها من HTTPS.':(err.message||err.name||'خطأ Bluetooth');
+  sakuraPrinterToast('فشل الاتصال: '+msg);return false;
+ }
+}
+async function sakuraBleWritePackets(packets){
+ if(!sakuraPrinterConnected||!sakuraPrinterWrite)throw new Error('الطابعة غير متصلة');
+ const ch=sakuraPrinterWrite;
+ const jobs=[];let burst=[],burstBytes=0;
+ for(const packet of packets){
+  if(burstBytes+packet.length>4096&&burst.length){jobs.push(burst);burst=[];burstBytes=0;}
+  burst.push(packet);burstBytes+=packet.length;
+ }
+ if(burst.length)jobs.push(burst);
+ const total=packets.reduce((n,p)=>n+p.length,0),delay=total>20000?25:10;
+ for(let j=0;j<jobs.length;j++){
+  const bytes=sakuraJoinPackets(jobs[j]);
+  for(let i=0;i<bytes.length;i+=180){
+   const chunk=bytes.slice(i,Math.min(i+180,bytes.length));
+   if(ch.properties.writeWithoutResponse&&ch.writeValueWithoutResponse)await ch.writeValueWithoutResponse(chunk);
+   else await ch.writeValue(chunk);
+   if(i+180<bytes.length)await new Promise(r=>setTimeout(r,delay));
+  }
+  if(j<jobs.length-1)await new Promise(r=>setTimeout(r,600));
+ }
+ await new Promise(r=>setTimeout(r,3200));
+}
+
+function sakuraWrapText(ctx,text,maxWidth){const words=String(text??'').split(/\s+/),lines=[];let line='';for(const word of words){const t=line?line+' '+word:word;if(line&&ctx.measureText(t).width>maxWidth){lines.push(line);line=word}else line=t}if(line)lines.push(line);return lines}
+function sakuraReceiptImage(o){
+ const width=384,margin=16,content=width-margin*2,rows=[];
+ const add=(text,size=17,bold=false,align='right',gap=5)=>rows.push({text:String(text??''),size,bold,align,gap});
+ add('SAKURA COSMETICS',25,true,'center',2);add('KOREAN BEAUTY · EGYPT',12,false,'center',10);add('ORDER RECEIPT',17,true,'center',7);
+ add('Order: '+(o.number||''),17,true,'right',4);add('Date: '+new Date(o.date).toLocaleDateString('en-GB'),15,false,'right',8);
+ add('Customer details',17,true,'right',3);add(o.customer?.name||'',16,false,'right',2);add(o.customer?.phone||'',16,false,'right',2);
+ add(o.customer?.gov||o.customer?.governorate||'',15,false,'right',2);add(o.customer?.address||'',15,false,'right',7);add('--------------------------------',13,false,'center',5);
+ for(const it of(o.items||[])){add((it.name||'')+(it.size?' · '+it.size:''),16,true,'right',2);add(`${Number(it.qty||0)} × ${money(Number(it.price||0))} = ${money(Number(it.qty||0)*Number(it.price||0))}`,15,false,'right',6)}
+ add('--------------------------------',13,false,'center',5);add('Products subtotal: '+money(Number(o.productTotal||0)),16,true,'right',4);
+ add('Shipping: '+money(Number(o.shipping||0)),16,false,'right',5);add('TOTAL DUE: '+money(Number(o.productTotal||0)+Number(o.shipping||0)),20,true,'right',10);
+ add('Thank you for choosing Sakura',16,true,'center',2);add('Beauty, softly.',15,false,'center',10);
+ const measure=document.createElement('canvas').getContext('2d');let height=18;
+ for(const r of rows){measure.font=(r.bold?'bold ':'')+r.size+'px Tahoma, Arial, sans-serif';r.lines=sakuraWrapText(measure,r.text,content);height+=r.lines.length*(r.size+5)+r.gap}
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.fillStyle='#000';let y=12;
+ for(const r of rows){ctx.font=(r.bold?'bold ':'')+r.size+'px Tahoma, Arial, sans-serif';ctx.textAlign=r.align;ctx.direction='rtl';const x=r.align==='center'?width/2:(r.align==='left'?margin:width-margin);for(const line of r.lines){y+=r.size+3;ctx.fillText(line,x,y,content)}y+=r.gap}
+ return ctx.getImageData(0,0,width,height);
+}
+function sakuraBitmapPackets(img){
+ const data=img.data,packets=[];for(let y=0;y<img.height;y++){const row=new Uint8Array(48);for(let x=0;x<384;x++){const k=(y*384+x)*4,lum=.299*data[k]+.587*data[k+1]+.114*data[k+2];if(lum<160)row[x>>3]|=1<<(7-(x&7))}packets.push(sakuraPacket(0xA2,row))}return packets;
+}
+async function sakuraPrintOrderBLE(o){
+ if(!sakuraPrinterConnected){const ok=await connectSakuraPrinter();if(!ok)return}
+ try{
+  sakuraPrinterToast('جاري تجهيز وإرسال الفاتورة...');
+  const packets=[sakuraPacket(0xA3,[0x00]),sakuraPacket(0xA4,[0x33]),sakuraPacket(0xAF,[0x70,0x44]),sakuraPacket(0xBE,[0x00]),sakuraPacket(0xBD,[0x23]),...sakuraBitmapPackets(sakuraReceiptImage(o))];
+  for(let i=0;i<50;i++)packets.push(sakuraPacket(0xBD,[0x23]));
+  await sakuraBleWritePackets(packets);
+  sakuraPrinterToast('تم إرسال الفاتورة. انتظر خروج الورقة بالكامل');
+ }catch(err){console.error('SC03h print error',err);sakuraPrinterToast('فشلت الطباعة: '+(err.message||'خطأ اتصال'))}
+}
+
+async function printInvoice(id){
+ const o=db.orders.find(x=>x.id===id);if(!o)return;
+ if(window.isSecureContext&&navigator.bluetooth){await sakuraPrintOrderBLE(o);return;}
+ if(!window.isSecureContext||!navigator.bluetooth){sakuraPrinterToast('للطباعة المباشرة افتح Sakura من HTTPS في Chrome ثم اتصل بالطابعة. سيتم فتح معاينة الطباعة العادية الآن.');}
+ const itemRows=(o.items||[]).map(i=>{
+  const qty=Number(i.qty||0),price=Number(i.price||0),total=qty*price;
+  return `<div class="product">
+   <div class="product-name">${esc(i.name||'')}${i.size?' · '+esc(i.size):''}</div>
+   <div class="product-values"><span>${qty} × ${money(price)}</span><b>${money(total)}</b></div>
+  </div>`;
+ }).join('');
+ const subtotal=Number(o.productTotal||0),shipping=Number(o.shipping||0),grand=subtotal+shipping;
+ const w=window.open('','_blank');
+ if(!w){toast('اسمح بفتح النوافذ المنبثقة لطباعة الفاتورة');return;}
+ w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(o.number||'Sakura receipt')}</title>
+ <style>
+ @page{size:58mm auto;margin:2mm}
+ *{box-sizing:border-box}
+ html,body{width:54mm;max-width:54mm;margin:0;padding:0;background:#fff;color:#111;font-family:Arial,Tahoma,sans-serif;font-size:10px}
+ body{padding:1mm}
+ .brand-head{display:flex;align-items:center;justify-content:space-between;gap:3px;padding:2px 0 7px;border-bottom:1px solid #222}
+ .brand{font-family:Georgia,serif;font-size:20px;font-weight:bold;color:#9b496c;letter-spacing:.5px;white-space:nowrap}
+ .flower{font-size:20px;color:#c36c8d}
+ .brand-sub{text-align:center;font-size:7px;letter-spacing:1.4px;margin-top:2px}
+ .tag{font-size:8px;font-weight:bold;text-align:center;border:1px solid #bbb;border-radius:15px;padding:6px 5px;min-width:24mm}
+ .order-meta{display:flex;justify-content:space-between;gap:4px;margin:9px 0;font-size:11px;font-weight:bold}
+ .divider{border-top:1px dashed #555;margin:7px 0}
+ .customer{border:1px solid #999;border-radius:7px;padding:7px;margin:7px 0 9px;line-height:1.7;overflow-wrap:anywhere}
+ .customer-title{font-weight:bold;margin-bottom:3px}
+ .customer-line{overflow-wrap:anywhere}
+ .items-head{display:grid;grid-template-columns:minmax(0,1fr) 10mm 12mm;gap:2px;font-weight:bold;background:#eee;padding:5px 3px;border-bottom:1px solid #555}
+ .product{padding:6px 3px;border-bottom:1px dotted #888}
+ .product-name{font-weight:bold;overflow-wrap:anywhere;line-height:1.4}
+ .product-values{display:flex;justify-content:space-between;gap:4px;margin-top:3px;font-size:9px}
+ .totals{margin-top:8px}
+ .total-row{display:flex;justify-content:space-between;gap:4px;margin:7px 2px;font-size:10px}
+ .grand{font-size:13px;font-weight:bold;border-top:1px solid #222;padding-top:7px;color:#9b496c}
+ .thanks{text-align:center;margin:14px 0 5px;font-family:Georgia,serif;font-size:11px;color:#9b496c;line-height:1.5}
+ @media print{html,body{width:54mm!important;max-width:54mm!important;margin:0!important;padding:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+ </style></head><body>
+ <header class="brand-head">
+  <div><div class="brand">SAKURA <span class="flower">✿</span></div><div class="brand-sub">COSMETICS · KOREAN BEAUTY</div></div>
+  <div class="tag">ORDER<br>RECEIPT</div>
+ </header>
+ <div class="order-meta"><strong>${esc(o.number||'')}</strong><span>${new Date(o.date).toLocaleDateString('en-GB')}</span></div>
+ <div class="divider"></div>
+ <section class="customer">
+  <div class="customer-title">Customer details</div>
+  <div class="customer-line">${esc(o.customer?.name||'')}</div>
+  <div class="customer-line">${esc(o.customer?.phone||'')}</div>
+  <div class="customer-line">${esc(o.customer?.gov||o.customer?.governorate||'')}</div>
+  <div class="customer-line">${esc(o.customer?.address||'')}</div>
+ </section>
+ <div class="items-head"><span>Product</span><span style="text-align:center">Qty</span><span style="text-align:left">Total</span></div>
+ ${itemRows}
+ <section class="totals">
+  <div class="total-row"><span>Products subtotal</span><b>${money(subtotal)}</b></div>
+  <div class="total-row"><span>Shipping</span><b>${money(shipping)}</b></div>
+  <div class="total-row grand"><span>Total due</span><b>${money(grand)}</b></div>
+ </section>
+ <div class="thanks">✿ Thank you for choosing Sakura<br>Beauty, softly.</div>
+ <script>window.onload=()=>setTimeout(()=>window.print(),500)<\/script>
+ </body></html>`);
+ w.document.close();
+}
+function inventoryPage(){let low=db.products.filter(p=>Number(p.stock)<=2);return `<div class="section-head"><div><h2>Inventory</h2><p>Sale prices, stock, costs and supply tracking</p></div><button class="btn" onclick="stockForm()">＋ Stock adjustment</button></div>${low.length?`<div class="panel" style="border-color:#edc3c8;background:#fff7f7"><strong style="color:#b45b66">⚠ تنبيه مخزون منخفض</strong>${low.map(p=>`<p style="margin:7px 0">${esc(p.name)} · ${esc(p.size)}: متبقي ${p.stock} فقط</p>`).join('')}</div>`:''}<div class="panel tablewrap"><table><thead><tr><th>Product</th><th>Sale price</th><th>Stock</th><th>Cost / unit</th><th>Inventory value</th><th>Alert</th></tr></thead><tbody>${db.products.map(p=>`<tr><td>${esc(p.name)}<small> · ${esc(p.size)}</small></td><td>${money(p.price)}</td><td><strong>${p.stock}</strong></td><td>${money(p.cost)}</td><td>${money(p.stock*p.cost)}</td><td>${Number(p.stock)<=2?'<span class="badge" style="background:#fde7e8;color:#a43d4c">آخر قطعتين</span>':'—'}</td></tr>`).join('')}</tbody></table></div><div class="panel"><h3>Movement & supply history</h3><div class="tablewrap"><table><thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Qty</th><th>Supply status</th><th>Ref</th></tr></thead><tbody>${db.moves.slice().reverse().map(m=>`<tr><td>${new Date(m.date).toLocaleString()}</td><td>${esc(m.product)}</td><td>${esc(m.type)}</td><td>${m.qty}</td><td>${m.type==='New supply'?(m.supplyStatus==='Received'?'<span class="badge">مستلم</span>':`<button class="btn small" onclick="receiveSupply('${m.id}')">تأكيد الاستلام</button>`):'—'}</td><td>${esc(m.order||'')}</td></tr>`).join('')||'<tr><td colspan="6">No movements</td></tr>'}</tbody></table></div></div>`}
+function receiveSupply(id){let m=db.moves.find(x=>x.id===id&&x.type==='New supply');if(!m||m.supplyStatus==='Received')return toast('هذا التوريد تم استلامه بالفعل');let p=db.products.find(x=>x.id===m.productId)||db.products.find(x=>x.name===m.product);if(!p)return toast('المنتج غير موجود');p.stock+=Number(m.qty||0);m.supplyStatus='Received';m.receivedAt=new Date().toISOString();db.moves.push({id:'mv'+Date.now(),date:new Date().toISOString(),product:p.name,type:'Supply received',qty:Number(m.qty||0),note:'Received from pending supply'});save();render();toast('تم استلام التوريد وإضافة الكمية للمخزون') }
+function stockForm(){openModal(`<h2>Stock movement</h2><form id="sf"><div class="formgrid"><div class="field"><label>Product</label><select name="product">${db.products.map(p=>`<option value="${p.id}">${esc(p.name)} — ${p.stock}</option>`).join('')}</select></div><div class="field"><label>Movement / Supply status</label><select name="type"><option value="Add stock">Add stock now</option><option value="New supply">New supply · pending receipt</option><option value="Reduce stock">Reduce stock</option><option value="Damaged / expired">Damaged / expired</option><option value="Correction">Stock correction</option></select></div><div class="field"><label>Quantity (for correction: final quantity)</label><input type="number" name="qty" min="0" required></div><div class="field"><label>Notes</label><input name="note"></div></div><p class="muted">التوريد الجديد لا يضاف للمخزون إلا بعد الضغط على «تأكيد الاستلام».</p><button class="btn" style="margin-top:12px">Save movement</button></form>`);document.getElementById('sf').onsubmit=e=>{e.preventDefault();let f=e.target,p=db.products.find(x=>x.id===f.elements.namedItem("product").value),type=f.elements.namedItem("type").value,q=+f.elements.namedItem("qty").value,note=f.elements.namedItem("note").value;if(type==='New supply'){db.moves.push({id:'mv'+Date.now(),date:new Date().toISOString(),product:p.name,productId:p.id,type,qty:q,note,supplyStatus:'Pending'});save();closeModal();render();toast('تم تسجيل التوريد كجديد دون إضافة المخزون');return}let delta=type==='Add stock'?q:type==='Correction'?q-p.stock:-q;if(type==='Damaged / expired')delta=-q;if(p.stock+delta<0)return toast('Stock cannot go below zero');p.stock+=delta;db.moves.push({id:'mv'+Date.now(),date:new Date().toISOString(),product:p.name,productId:p.id,type,qty:delta,note});save();closeModal();render()}}
+function routineCard(r){return `<div class="routine"><div class="rimg">${r.img?`<img src="${r.img}" style="width:100%;height:100%;object-fit:cover">`:'🌸'}</div><div class="rbody"><h3>${esc(r.name)}</h3><p>${esc(r.description||'')}</p><strong class="price">${r.price?money(r.price):''}</strong>${r.products?`<p>${esc(r.products)}</p>`:''}</div></div>`}function routinesPage(){return `<div class="section-head"><div><h2>Routines</h2><p>Skin routines and promotional banner management</p></div><button class="btn" onclick="routineForm()">＋ Add routine</button></div><div class="routinegrid">${db.routines.map(routineCard).join('')||'<div class="emptybox">No routines added yet.</div>'}</div><div class="panel"><h3>Routine list</h3>${db.routines.map(r=>`<div class="cartrow"><span>${esc(r.name)}</span><button class="btn danger small" onclick="deleteRoutine('${r.id}')">Delete</button></div>`).join('')}</div>`}function routineForm(){openModal(`<h2>New routine</h2><form id="rf"><div class="formgrid"><div class="field"><label>Routine name</label><input name="name" required></div><div class="field"><label>Price EGP (optional)</label><input name="price" type="number"></div><div class="field"><label>Banner image</label><input name="img" type="file" accept="image/*"></div><div class="field"><label>Products included</label><input name="products"></div><div class="field"><label>Description</label><textarea name="description"></textarea></div></div><button class="btn" style="margin-top:12px">Save routine</button></form>`);document.getElementById('rf').onsubmit=async e=>{e.preventDefault();let f=e.target;db.routines.push({id:'r'+Date.now(),name:f.elements.namedItem("name").value,price:+f.elements.namedItem("price").value,products:f.elements.namedItem("products").value,description:f.elements.namedItem("description").value,img:f.elements.namedItem("img").files[0]?await fileData(f.elements.namedItem("img").files[0]):''});save();closeModal();render()}}function deleteRoutine(id){if(confirm('Delete routine?')){db.routines=db.routines.filter(r=>r.id!==id);save();render()}}
+function expensesPage(){return `<div class="section-head"><div><h2>Expenses</h2><p>Advertising, shipping supplies, packaging and other costs</p></div><button class="btn" onclick="expenseForm()">＋ Add expense</button></div><div class="panel tablewrap"><table><thead><tr><th>Date</th><th>Category</th><th>Note</th><th>Amount</th><th></th></tr></thead><tbody>${db.expenses.slice().reverse().map(e=>`<tr><td>${new Date(e.date).toLocaleDateString()}</td><td>${esc(e.category)}</td><td>${esc(e.note)}</td><td>${money(e.amount)}</td><td><button class="btn danger small" onclick="delExpense('${e.id}')">Delete</button></td></tr>`).join('')||'<tr><td colspan="5">No expenses yet</td></tr>'}</tbody></table></div><div class="panel"><strong>Total expenses: ${money(db.expenses.reduce((s,e)=>s+e.amount,0))}</strong></div>`}function expenseForm(){openModal(`<h2>New expense</h2><form id="ef"><div class="formgrid"><div class="field"><label>Category</label><select name="category"><option>Advertising</option><option>Packaging</option><option>Shipping / delivery</option><option>Purchases</option><option>Other</option></select></div><div class="field"><label>Amount EGP</label><input name="amount" type="number" min="0" required></div><div class="field"><label>Description</label><input name="note"></div></div><button class="btn" style="margin-top:12px">Save expense</button></form>`);document.getElementById('ef').onsubmit=e=>{e.preventDefault();let f=e.target;db.expenses.push({id:'e'+Date.now(),date:new Date().toISOString(),category:f.elements.namedItem("category").value,amount:+f.elements.namedItem("amount").value,note:f.elements.namedItem("note").value});save();closeModal();render()}}function delExpense(id){if(confirm('Delete expense?')){db.expenses=db.expenses.filter(e=>e.id!==id);save();render()}}
+function reportsPage(){let delivered=db.orders.filter(o=>o.status==='Delivered'),sales=delivered.reduce((s,o)=>s+o.productTotal,0),cogs=delivered.reduce((s,o)=>s+o.items.reduce((a,i)=>a+i.qty*i.cost,0),0),expenses=db.expenses.reduce((s,e)=>s+e.amount,0),inv=db.products.reduce((s,p)=>s+p.stock*p.cost,0);return `<div class="section-head"><div><h2>Sales & Reports</h2><p>Download complete order details, customer data, item lines, totals and store reports</p></div><div class="actions"><button class="btn" onclick="printAllOrdersReport()">طباعة كل الطلبات · 58mm</button><button class="btn alt" onclick="exportExcel()">تحميل تفاصيل الطلبات JSON</button></div></div><div class="stats"><div class="stat"><label>Delivered product sales</label><strong>${money(sales)}</strong></div><div class="stat"><label>Cost of products sold</label><strong>${money(cogs)}</strong></div><div class="stat"><label>Gross profit</label><strong>${money(sales-cogs)}</strong></div><div class="stat"><label>Net profit</label><strong>${money(sales-cogs-expenses)}</strong></div></div><div class="stats" style="margin-top:12px"><div class="stat"><label>Expenses</label><strong>${money(expenses)}</strong></div><div class="stat"><label>Inventory value</label><strong>${money(inv)}</strong></div><div class="stat"><label>Delivered orders</label><strong>${delivered.length}</strong></div><div class="stat"><label>Shipping collected (delivered)</label><strong>${money(delivered.reduce((s,o)=>s+o.shipping,0))}</strong></div></div><div class="panel"><h3>Accounting rules</h3><p>Product revenue = delivered orders only. Shipping is kept separate. COGS = delivered quantities × saved unit cost. Net profit = product revenue − COGS − expenses. New/confirmed/preparing/out for delivery orders are not sales.</p></div>`}
+function printAllOrdersReport(){
+ if(!db.orders.length){toast('لا توجد طلبات للطباعة');return}
+ const orderBlocks=db.orders.slice().sort((a,b)=>new Date(a.date)-new Date(b.date)).map(o=>{
+  const items=(o.items||[]).map(i=>`<div class="item"><b>${esc(i.name)}${i.size?' · '+esc(i.size):''}</b><div class="line"><span>${Number(i.qty||0)} × ${money(i.price)}</span><b>${money(Number(i.qty||0)*Number(i.price||0))}</b></div></div>`).join('');
+  return `<section class="order"><div class="center"><b>${esc(o.number||'')}</b><br>${new Date(o.date).toLocaleString('en-GB')}</div><div class="rule"></div><div class="meta"><span>الحالة</span><b>${esc(o.status||'New')}</b></div><div class="customer"><b>${esc(o.customer?.name||'')}</b><br>${esc(o.customer?.phone||'')}<br>${esc(o.customer?.gov||'')}<br>${esc(o.customer?.address||'')}</div><div class="rule"></div>${items}<div class="rule"></div><div class="tot"><div><span>Products</span><b>${money(o.productTotal)}</b></div><div><span>Shipping</span><b>${money(o.shipping)}</b></div><div class="grand"><span>Total</span><b>${money(Number(o.productTotal||0)+Number(o.shipping||0))}</b></div></div></section>`;
+ }).join('');
+ const w=window.open('','_blank');if(!w){toast('اسمح بفتح النوافذ للطباعة');return}
+ w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>Sakura Orders</title><style>
+ @page{size:58mm auto;margin:2mm}*{box-sizing:border-box}html,body{width:54mm;margin:0;padding:0;font-family:Arial,Tahoma,sans-serif;color:#111;font-size:10px}
+ body{padding:1mm}.center{text-align:center}.brand{font-size:16px;font-weight:800}.rule{border-top:1px dashed #333;margin:7px 0}
+ .meta,.line,.tot div{display:flex;justify-content:space-between;gap:4px;margin:4px 0}.customer{line-height:1.6;overflow-wrap:anywhere}
+ .item{padding:5px 0;border-bottom:1px dotted #aaa;overflow-wrap:anywhere}.grand{font-size:12px;font-weight:800;border-top:1px solid #111;padding-top:5px}
+ .order{padding-bottom:8px;margin-bottom:10px;page-break-after:always;break-after:page}.order:last-child{page-break-after:auto;break-after:auto}
+ @media print{html,body{width:54mm!important;margin:0!important;padding:0!important}}
+ </style></head><body><div class="center"><div class="brand">✿ SAKURA COSMETICS</div>FULL ORDERS REPORT<br>${new Date().toLocaleString('en-GB')}</div><div class="rule"></div>${orderBlocks}<script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script></body></html>`);
+ w.document.close();
+}
+
+async function exportExcel(){
+ try{
+  const delivered=db.orders.filter(o=>o.status==='Delivered');
+  const sales=delivered.reduce((s,o)=>s+Number(o.productTotal||0),0);
+  const cogs=delivered.reduce((s,o)=>s+(o.items||[]).reduce((a,i)=>a+Number(i.qty||0)*Number(i.cost||0),0),0);
+  const expenses=db.expenses.reduce((s,e)=>s+Number(e.amount||0),0);
+  const orderDetails=(db.orders||[]).map(o=>{
+   const items=(o.items||[]).map(i=>{
+    const qty=Number(i.qty||0),price=Number(i.price||0),cost=Number(i.cost||0);
+    return {...i,productId:i.id||'',productName:i.name||'',size:i.size||'',quantity:qty,unitSalePrice:price,unitCost:cost,lineSales:qty*price,lineCost:qty*cost,lineGrossProfit:qty*(price-cost)};
+   });
+   const productSales=items.reduce((n,i)=>n+i.lineSales,0);
+   const productCost=items.reduce((n,i)=>n+i.lineCost,0);
+   const shipping=Number(o.shipping||0);
+   return {
+    orderNumber:o.number||o.id||'',
+    orderId:o.id||'',
+    orderDate:o.date||'',
+    orderStatus:o.status||'',
+    stockDeducted:Boolean(o.deducted),
+    customer:{
+     name:o.customer?.name||o.name||'',
+     phone:o.customer?.phone||o.phone||'',
+     additionalPhone:o.customer?.additionalPhone||o.customer?.phone2||'',
+     governorate:o.customer?.gov||o.customer?.governorate||o.gov||o.governorate||'',
+     address:o.customer?.address||o.address||'',
+     notes:o.customer?.notes||o.notes||''
+    },
+    items,
+    itemCount:items.length,
+    totalQuantity:items.reduce((n,i)=>n+i.quantity,0),
+    productSales:Number(o.productTotal??productSales),
+    calculatedProductSales:productSales,
+    productCost,
+    grossProductProfit:productSales-productCost,
+    shipping,
+    grandTotal:Number(o.productTotal??productSales)+shipping,
+    originalOrderRecord:o
+   };
+  });
+  const orderItems=orderDetails.flatMap(o=>o.items.map(i=>({
+   orderNumber:o.orderNumber,orderDate:o.orderDate,orderStatus:o.orderStatus,
+   customerName:o.customer.name,customerPhone:o.customer.phone,
+   governorate:o.customer.governorate,address:o.customer.address,
+   productId:i.productId,productName:i.productName,size:i.size,
+   quantity:i.quantity,unitSalePrice:i.unitSalePrice,unitCost:i.unitCost,
+   lineSales:i.lineSales,lineCost:i.lineCost,lineGrossProfit:i.lineGrossProfit,
+   orderShipping:o.shipping,orderGrandTotal:o.grandTotal
+  })));
+  const report={
+   reportType:'Sakura Cosmetics — Complete Orders & Store Report',
+   formatVersion:2,
+   generatedAt:new Date().toISOString(),
+   currency:'EGP',
+   summary:{
+    deliveredProductSales:sales,
+    costOfProductsSold:cogs,
+    grossProfit:sales-cogs,
+    expenses,
+    netProfit:sales-cogs-expenses,
+    shippingCollected:delivered.reduce((s,o)=>s+Number(o.shipping||0),0),
+    deliveredOrders:delivered.length,
+    totalOrders:db.orders.length,
+    inventoryValue:db.products.reduce((s,p)=>s+Number(p.stock||0)*Number(p.cost||0),0)
+   },
+   orderDetails,
+   orderItems,
+   products:(db.products||[]).map(p=>({
+    id:p.id,name:p.name,size:p.size,category:p.category,
+    salePrice:Number(p.price||0),unitCost:Number(p.cost||0),
+    stock:Number(p.stock||0),inventoryValue:Number(p.stock||0)*Number(p.cost||0)
+   })),
+   expenses:(db.expenses||[]).map(e=>({...e,amount:Number(e.amount||0)})),
+   stockMovements:(db.moves||[]).map(m=>({...m,quantity:Number(m.qty||0)})),
+   routines:db.routines||[],
+   settings:db.settings||{}
+  };
+  const json=JSON.stringify(report,null,2);
+  const filename='Sakura-Full-Order-Details-'+new Date().toISOString().slice(0,10)+'.json';
+  const blob=new Blob([json],{type:'application/json;charset=utf-8'});
+  if(typeof navigator.share==='function' && typeof File!=='undefined'){
+   const file=new File([blob],filename,{type:'application/json'});
+   try{
+    if(typeof navigator.canShare!=='function'||navigator.canShare({files:[file]})){
+     await navigator.share({files:[file],title:'Sakura — Full Order Details'});
+     toast('اختار حفظ في الملفات. التقرير يشمل تفاصيل كل أوردر وكل منتج');
+     return;
+    }
+   }catch(err){
+    if(err && err.name==='AbortError'){toast('تم إلغاء المشاركة');return;}
+    console.warn('Native share unavailable; trying data URL',err);
+   }
+  }
+  if(window.SakuraAndroid&&window.SakuraAndroid.saveJson){window.SakuraAndroid.saveJson(filename,json);toast('تم حفظ تقرير الطلبات في التنزيلات');return}
+  const dataUrl='data:application/json;charset=utf-8,'+encodeURIComponent(json);
+  const link=document.createElement('a');link.href=dataUrl;link.download=filename;link.style.display='none';
+  document.body.appendChild(link);link.click();setTimeout(()=>link.remove(),5000);
+  toast('تم تجهيز ملف تفاصيل الطلبات الكامل. راجع إشعارات الهاتف');
+ }catch(err){
+  console.error('Full order export failed',err);
+  toast('تعذر تجهيز التقرير: '+(err.message||'خطأ غير معروف'));
+ }
+}
+
+function settingsPage(){return `<h2>Settings & backup</h2><div class="panel"><h3>Cloud sync</h3><p id="cloudMessage" class="cloudstatus">بانتظار تسجيل الدخول</p><div class="actions"><button class="btn alt" onclick="syncSakuraCloud()">مزامنة الآن</button><button class="btn danger" onclick="logoutSakura()">تسجيل الخروج</button></div></div><div class="panel"><form id="settingsf"><div class="formgrid"><div class="field"><label>Store name</label><input name="store" value="${esc(db.settings.store)}"></div><div class="field"><label>WhatsApp number (international digits)</label><input name="whatsapp" value="${esc(db.settings.whatsapp)}"></div></div><h3>Shipping zones</h3><div class="formgrid">${Object.entries(db.settings.shipping).map(([zone,fee],i)=>`<div class="field"><label>${esc(zone)}</label><input type="number" name="fee${i}" value="${fee}"></div>`).join('')}</div><button class="btn" style="margin-top:12px">Save settings</button></form></div><div class="panel"><h3>Transfer data to the new app</h3><p>Export your Sakura data in a portable format for the new application. Includes products, prices, costs, photos, stock, orders, customers, expenses, stock movements, routines and settings.</p><div class="actions"><button class="btn" onclick="downloadNewAppData()">⬇ Download data for new app</button><label class="btn alt">Import & merge data<input type="file" accept="application/json,.json" hidden onchange="importNewAppData(this.files[0])"></label></div><p class="muted">Import merges records with existing data, keeps existing records, and skips duplicate orders.</p></div><div class="panel"><h3>Backup / restore</h3><p>Export a full backup or restore it on this device.</p><div class="actions"><button class="btn alt" onclick="backup()">Download backup JSON</button><label class="btn alt">Restore backup<input type="file" accept="application/json" hidden onchange="restore(this.files[0])"></label><button class="btn danger" onclick="resetDemo()">Reset local data</button></div><p class="muted">Offline data is stored in this browser/device only. Export backups regularly.</p></div>`}
+function downloadJsonFile(data,name){let json=JSON.stringify(data,null,2);if(window.SakuraAndroid&&window.SakuraAndroid.saveJson){window.SakuraAndroid.saveJson(name,json);toast('تم حفظ ملف JSON في مجلد التنزيلات');return}let blob=new Blob([json],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+function getCustomersFromOrders(orders){let map=new Map();(orders||[]).forEach(o=>{let c=o.customer||{},name=o.name||c.name||'',phone=o.phone||c.phone||'';if(!name&&!phone)return;let key=String(phone||name).replace(/\s/g,'').toLowerCase();let prev=map.get(key)||{id:'customer-'+key,name,phone,governorate:o.gov||o.governorate||'',address:o.address||'',orders:[]};prev.name=prev.name||name;prev.phone=prev.phone||phone;prev.governorate=prev.governorate||o.gov||o.governorate||'';prev.address=prev.address||o.address||'';prev.orders.push(o.id);map.set(key,prev)});return [...map.values()]}
+function downloadNewAppData(){let payload={format:'sakura-new-app-transfer',version:1,exportedAt:new Date().toISOString(),store:'Sakura Cosmetics',data:{products:db.products||[],orders:db.orders||[],customers:[...(db.customers||[]),...getCustomersFromOrders(db.orders||[])],expenses:db.expenses||[],inventoryMovements:db.moves||[],routines:db.routines||[],settings:db.settings||{}}};downloadJsonFile(payload,'sakura-new-app-data-'+new Date().toISOString().slice(0,10)+'.json');toast('New-app data file downloaded')}
+function mergeById(existing,incoming,keyFn){let out=Array.isArray(existing)?existing.slice():[],ids=new Set(out.map(x=>String(x.id??'')));for(let x of (Array.isArray(incoming)?incoming:[])){let id=String(x.id??'');let key=id||keyFn?.(x);if(key&&ids.has(key))continue;if(!key)key=keyFn?.(x)||JSON.stringify(x);if(ids.has(key))continue;out.push(x);ids.add(key)}return out}
+function orderDedupeKey(o){return String(o.id||[o.phone||'',o.date||'',(o.items||[]).map(i=>`${i.id||i.name}:${i.qty}`).join('|'),o.total||o.productTotal||''].join('::'))}
+async function importNewAppData(file){if(!file)return;try{let raw=JSON.parse(await file.text()),incoming=raw.data||raw;if(!incoming.products||!incoming.orders)throw new Error('This file does not contain Sakura products and orders');let before={products:db.products.length,orders:db.orders.length,expenses:db.expenses.length,moves:db.moves.length,routines:db.routines.length};db.products=mergeById(db.products,incoming.products,p=>`${String(p.name||'').toLowerCase()}|${String(p.size||'').toLowerCase()}`);let orderKeys=new Set((db.orders||[]).map(orderDedupeKey));for(let o of incoming.orders||[]){let k=orderDedupeKey(o);if(!orderKeys.has(k)){db.orders.push(o);orderKeys.add(k)}}db.expenses=mergeById(db.expenses,incoming.expenses,e=>`${e.date||''}|${e.amount||0}|${e.category||''}|${e.note||''}`);db.moves=mergeById(db.moves,incoming.inventoryMovements||incoming.moves,m=>`${m.date||''}|${m.productId||m.product||''}|${m.type||''}|${m.qty||0}|${m.order||''}`);db.routines=mergeById(db.routines,incoming.routines,r=>String(r.name||'').toLowerCase());db.customers=mergeById(db.customers,incoming.customers,c=>String(c.phone||c.name||'').replace(/\s/g,'').toLowerCase());db.settings={...(incoming.settings||{}),...(db.settings||{}),shipping:{...((incoming.settings||{}).shipping||{}),...((db.settings||{}).shipping||{})}};save();render();let added={products:db.products.length-before.products,orders:db.orders.length-before.orders,expenses:db.expenses.length-before.expenses,moves:db.moves.length-before.moves,routines:db.routines.length-before.routines};toast(`Import complete · ${added.orders} new orders added`);alert(`Import completed successfully.\nNew products: ${added.products}\nNew orders: ${added.orders}\nNew expenses: ${added.expenses}\nNew stock movements: ${added.moves}\nNew routines: ${added.routines}\nExisting data was preserved; duplicate orders were skipped.`)}catch(err){alert('Import failed: '+(err.message||'Invalid file'))}}
+function backup(){downloadJsonFile(db,'sakura-backup-'+new Date().toISOString().slice(0,10)+'.json')}async function restore(file){if(!file)return;try{let d=JSON.parse(await file.text());if(!d.products||!d.orders)throw 0;db=d;save();render();toast('Backup restored')}catch{toast('Invalid backup file')}}function resetDemo(){if(confirm('Reset all local data to default products? This cannot be undone unless you have a backup.')){db={products:seedProducts.map(p=>({...p})),orders:[],expenses:[],routines:[],moves:[],settings:{store:'Sakura Cosmetics',whatsapp:WA,shipping:{...shipping}}};save();render();toast('Reset complete')}}
+function openCart(){let total=cart.reduce((s,i)=>s+i.qty*db.products.find(p=>p.id===i.id).price,0);openModal(`<h2>Your bag 🛍️</h2>${cart.map(i=>{let p=db.products.find(x=>x.id===i.id);return `<div class="cartrow"><div><strong>${esc(p.name)}</strong><div class="muted">${money(p.price)} · ${esc(p.size)}</div></div><div class="qty"><button onclick="cartQty('${p.id}',-1)">−</button><b>${i.qty}</b><button onclick="cartQty('${p.id}',1)">+</button><button class="btn danger small" onclick="removeCart('${p.id}')">×</button></div></div>`}).join('')}<p style="text-align:left"><strong>Products total: ${money(total)}</strong></p><form id="checkout"><div class="formgrid"><div class="field"><label>Name</label><input name="name" required></div><div class="field"><label>Phone</label><input name="phone" required type="tel"></div><div class="field"><label>Governorate / zone</label><select name="zone">${Object.entries(db.settings.shipping).map(([z,f])=>`<option value="${esc(z)}">${esc(z)} · ${f} EGP</option>`).join('')}</select></div><div class="field"><label>Address</label><input name="address" required></div></div><button class="btn" style="margin-top:12px">Save order on this device</button></form><p class="muted">بعد حفظ الطلب، سيتم فتح WhatsApp برسالة الطلب جاهزة. اضغط إرسال داخل WhatsApp لإتمام الإرسال.</p>`);document.getElementById('checkout').onsubmit=e=>{e.preventDefault();let waTab=window.open('about:blank','_blank');let f=e.target,items=cart.map(i=>{let p=db.products.find(x=>x.id===i.id);return{id:p.id,name:p.name,size:p.size,qty:i.qty,price:p.price,cost:p.cost}}),ship=db.settings.shipping[f.zone.value]||0;let order=createOrder({name:f.elements.namedItem("name").value,phone:f.elements.namedItem("phone").value,gov:f.elements.namedItem("zone").value,address:f.elements.namedItem("address").value},items,ship);cart=[];closeModal();toast('Order saved. Opening WhatsApp…');let waUrl=whatsappOrderUrl(order);if(waTab){waTab.location.href=waUrl}else{window.location.href=waUrl}go('orders')}}function cartQty(id,d){let i=cart.find(x=>x.id===id);if(i)i.qty+=d;if(i&&i.qty<=0)cart=cart.filter(x=>x.id!==id);openCart();updateCartBadge()}function removeCart(id){cart=cart.filter(x=>x.id!==id);openCart();updateCartBadge()}
+function sendOrderWhatsApp(id){let o=db.orders.find(x=>x.id===id);if(!o)return;window.location.href=whatsappOrderUrl(o)}
+function openModal(html){document.getElementById('modalbox').innerHTML=html;document.getElementById('modal').classList.add('open')}function closeModal(){document.getElementById('modal').classList.remove('open')}
+// settings submit and initial
+nav();render();updateCartBadge();document.getElementById('main').addEventListener('submit',e=>{if(e.target.id==='settingsf'){e.preventDefault();let f=e.target;db.settings.store=f.elements.namedItem("store").value;db.settings.whatsapp=f.elements.namedItem("whatsapp").value;Object.keys(db.settings.shipping).forEach((z,i)=>db.settings.shipping[z]=+f['fee'+i].value||0);save();render();toast('Settings saved')}});
+</script></body></html>
