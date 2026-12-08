@@ -1,4 +1,4 @@
-name: Build Sakura Manager APK # 1.0.17 exact paired printer MAC # 1.0.6 size filters
+name: Build Sakura Manager APK # 1.0.18 use BLE scan address and GATT diagnostics # 1.0.6 size filters
 on:
   workflow_dispatch:
   push:
