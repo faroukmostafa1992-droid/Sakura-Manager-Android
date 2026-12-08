@@ -211,7 +211,7 @@ function sakuraReceiptImage(o){
  return ctx.getImageData(0,0,width,height);
 }
 function sakuraBitmapPackets(img){
- const data=img.data,packets=[];for(let y=0;y<img.height;y++){const row=new Uint8Array(48);for(let x=0;x<384;x++){const k=(y*384+x)*4,lum=.299*data[k]+.587*data[k+1]+.114*data[k+2];if(lum<160)row[x>>3]|=1<<(x&7)}packets.push(sakuraPacket(0xA2,row))}return packets;
+ const data=img.data,packets=[],w=384,err=new Float32Array((w+2)*2);for(let y=0;y<img.height;y++){const row=new Uint8Array(48),cur=err.subarray(0,w+2),next=err.subarray(w+2);next.fill(0);for(let x=0;x<w;x++){const k=(y*w+x)*4,lum=Math.max(0,Math.min(255,.299*data[k]+.587*data[k+1]+.114*data[k+2]+cur[x+1])),black=lum<150;if(black)row[x>>3]|=1<<(x&7);const e=lum-(black?0:255);cur[x+2]+=e*7/16;next[x]+=e*3/16;next[x+1]+=e*5/16;next[x+2]+=e/16}packets.push(sakuraPacket(0xA2,row));err.copyWithin(0,w+2);err.fill(0,w+2)}return packets;
 }
 function sakuraBuildSc03hJobFromImage(img){
  const rows=sakuraBitmapPackets(img);
@@ -258,6 +258,45 @@ function sakuraReportImage(){
  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.fillStyle='#000';let y=10;
  for(const r of rows){ctx.font=(r.bold?'bold ':'')+r.size+'px Tahoma, Arial, sans-serif';ctx.textAlign=r.align;ctx.direction='rtl';const x=r.align==='center'?width/2:(r.align==='left'?margin:width-margin);for(const line of r.lines){y+=r.size+3;ctx.fillText(line,x,y,content)}y+=r.gap}
  return ctx.getImageData(0,0,width,height);
+}
+function sakuraInventoryImage(){
+ const width=384,margin=14,content=width-margin*2,rows=[];
+ const add=(text,size=14,bold=false,align='right',gap=3)=>rows.push({text:String(text??''),size,bold,align,gap});
+ const products=(db.products||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+ const totalUnits=products.reduce((n,p)=>n+Number(p.stock||0),0);
+ const totalValue=products.reduce((n,p)=>n+Number(p.stock||0)*Number(p.cost||0),0);
+ add('SAKURA COSMETICS',24,true,'center',2);add('INVENTORY REPORT',19,true,'center',3);
+ add(new Date().toLocaleString('en-GB'),12,false,'center',8);
+ add('PRODUCTS: '+products.length+'  |  UNITS: '+totalUnits,15,true,'center',4);
+ add('STOCK VALUE: '+money(totalValue),17,true,'center',8);
+ add('--------------------------------',13,false,'center',5);
+ for(const p of products){
+  add(String(p.name||'')+(p.size?' · '+p.size:''),16,true,'right',2);
+  add('Stock: '+Number(p.stock||0)+'    Sale: '+money(p.price),14,false,'right',2);
+  add('Unit cost: '+money(p.cost)+'    Value: '+money(Number(p.stock||0)*Number(p.cost||0)),13,false,'right',2);
+  if(Number(p.stock||0)<=2)add('LOW STOCK',13,true,'right',3);
+  add('--------------------------------',12,false,'center',4);
+ }
+ add('STOCK MOVEMENTS',18,true,'center',5);
+ for(const m of (db.moves||[]).slice().reverse()){
+  add(String(m.product||'')+' · '+String(m.type||''),13,true,'right',2);
+  add('Qty: '+Number(m.qty||0)+' · '+new Date(m.date).toLocaleDateString('en-GB'),12,false,'right',3);
+ }
+ add('END OF INVENTORY REPORT',14,true,'center',10);
+ const measure=document.createElement('canvas').getContext('2d');let height=18;
+ for(const r of rows){measure.font=(r.bold?'bold ':'')+r.size+'px Tahoma, Arial, sans-serif';r.lines=sakuraWrapText(measure,r.text,content);height+=r.lines.length*(r.size+5)+r.gap}
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.fillStyle='#000';let y=10;
+ for(const r of rows){ctx.font=(r.bold?'bold ':'')+r.size+'px Tahoma, Arial, sans-serif';ctx.textAlign=r.align;ctx.direction='rtl';const x=r.align==='center'?width/2:(r.align==='left'?margin:width-margin);for(const line of r.lines){y+=r.size+3;ctx.fillText(line,x,y,content)}y+=r.gap}
+ return ctx.getImageData(0,0,width,height);
+}
+function printInventoryThermal(){
+ if(!db.products||!db.products.length){toast('لا توجد منتجات في المخزون');return}
+ try{
+  const bytes=sakuraBuildSc03hJobFromImage(sakuraInventoryImage());let binary='';
+  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+8192,bytes.length)));
+  SakuraAndroid.printPrinterData(btoa(binary));toast('جاري الاتصال بالطابعة وطباعة تقرير المخزون');
+ }catch(e){console.error('Inventory thermal print failed',e);toast('تعذر تجهيز تقرير المخزون: '+(e.message||'خطأ'))}
 }
 function sakuraPrintReportThermal(){
  try{
@@ -369,7 +408,7 @@ async function printInvoice(id){
  </body></html>`);
  w.document.close();
 }
-function inventoryPage(){let low=db.products.filter(p=>Number(p.stock)<=2);return `<div class="section-head"><div><h2>Inventory</h2><p>Sale prices, stock, costs and supply tracking</p></div><button class="btn" onclick="stockForm()">＋ Stock adjustment</button></div>${low.length?`<div class="panel" style="border-color:#edc3c8;background:#fff7f7"><strong style="color:#b45b66">⚠ تنبيه مخزون منخفض</strong>${low.map(p=>`<p style="margin:7px 0">${esc(p.name)} · ${esc(p.size)}: متبقي ${p.stock} فقط</p>`).join('')}</div>`:''}<div class="panel tablewrap"><table><thead><tr><th>Product</th><th>Sale price</th><th>Stock</th><th>Cost / unit</th><th>Inventory value</th><th>Alert</th></tr></thead><tbody>${db.products.map(p=>`<tr><td>${esc(p.name)}<small> · ${esc(p.size)}</small></td><td>${money(p.price)}</td><td><strong>${p.stock}</strong></td><td>${money(p.cost)}</td><td>${money(p.stock*p.cost)}</td><td>${Number(p.stock)<=2?'<span class="badge" style="background:#fde7e8;color:#a43d4c">آخر قطعتين</span>':'—'}</td></tr>`).join('')}</tbody></table></div><div class="panel"><h3>Movement & supply history</h3><div class="tablewrap"><table><thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Qty</th><th>Supply status</th><th>Ref</th></tr></thead><tbody>${db.moves.slice().reverse().map(m=>`<tr><td>${new Date(m.date).toLocaleString()}</td><td>${esc(m.product)}</td><td>${esc(m.type)}</td><td>${m.qty}</td><td>${m.type==='New supply'?(m.supplyStatus==='Received'?'<span class="badge">مستلم</span>':`<button class="btn small" onclick="receiveSupply('${m.id}')">تأكيد الاستلام</button>`):'—'}</td><td>${esc(m.order||'')}</td></tr>`).join('')||'<tr><td colspan="6">No movements</td></tr>'}</tbody></table></div></div>`}
+function inventoryPage(){let low=db.products.filter(p=>Number(p.stock)<=2);return `<div class="section-head"><div><h2>Inventory</h2><p>Sale prices, stock, costs and supply tracking</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn secondary" onclick="printInventoryThermal()">طباعة المخزون</button><button class="btn" onclick="stockForm()">＋ Stock adjustment</button></div></div>${low.length?`<div class="panel" style="border-color:#edc3c8;background:#fff7f7"><strong style="color:#b45b66">⚠ تنبيه مخزون منخفض</strong>${low.map(p=>`<p style="margin:7px 0">${esc(p.name)} · ${esc(p.size)}: متبقي ${p.stock} فقط</p>`).join('')}</div>`:''}<div class="panel tablewrap"><table><thead><tr><th>Product</th><th>Sale price</th><th>Stock</th><th>Cost / unit</th><th>Inventory value</th><th>Alert</th></tr></thead><tbody>${db.products.map(p=>`<tr><td>${esc(p.name)}<small> · ${esc(p.size)}</small></td><td>${money(p.price)}</td><td><strong>${p.stock}</strong></td><td>${money(p.cost)}</td><td>${money(p.stock*p.cost)}</td><td>${Number(p.stock)<=2?'<span class="badge" style="background:#fde7e8;color:#a43d4c">آخر قطعتين</span>':'—'}</td></tr>`).join('')}</tbody></table></div><div class="panel"><h3>Movement & supply history</h3><div class="tablewrap"><table><thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Qty</th><th>Supply status</th><th>Ref</th></tr></thead><tbody>${db.moves.slice().reverse().map(m=>`<tr><td>${new Date(m.date).toLocaleString()}</td><td>${esc(m.product)}</td><td>${esc(m.type)}</td><td>${m.qty}</td><td>${m.type==='New supply'?(m.supplyStatus==='Received'?'<span class="badge">مستلم</span>':`<button class="btn small" onclick="receiveSupply('${m.id}')">تأكيد الاستلام</button>`):'—'}</td><td>${esc(m.order||'')}</td></tr>`).join('')||'<tr><td colspan="6">No movements</td></tr>'}</tbody></table></div></div>`}
 function receiveSupply(id){let m=db.moves.find(x=>x.id===id&&x.type==='New supply');if(!m||m.supplyStatus==='Received')return toast('هذا التوريد تم استلامه بالفعل');let p=db.products.find(x=>x.id===m.productId)||db.products.find(x=>x.name===m.product);if(!p)return toast('المنتج غير موجود');p.stock+=Number(m.qty||0);m.supplyStatus='Received';m.receivedAt=new Date().toISOString();db.moves.push({id:'mv'+Date.now(),date:new Date().toISOString(),product:p.name,type:'Supply received',qty:Number(m.qty||0),note:'Received from pending supply'});save();render();toast('تم استلام التوريد وإضافة الكمية للمخزون') }
 function stockForm(){openModal(`<h2>Stock movement</h2><form id="sf"><div class="formgrid"><div class="field"><label>Product</label><select name="product">${db.products.map(p=>`<option value="${p.id}">${esc(p.name)} — ${p.stock}</option>`).join('')}</select></div><div class="field"><label>Movement / Supply status</label><select name="type"><option value="Add stock">Add stock now</option><option value="New supply">New supply · pending receipt</option><option value="Reduce stock">Reduce stock</option><option value="Damaged / expired">Damaged / expired</option><option value="Correction">Stock correction</option></select></div><div class="field"><label>Quantity (for correction: final quantity)</label><input type="number" name="qty" min="0" required></div><div class="field"><label>Notes</label><input name="note"></div></div><p class="muted">التوريد الجديد لا يضاف للمخزون إلا بعد الضغط على «تأكيد الاستلام».</p><button class="btn" style="margin-top:12px">Save movement</button></form>`);document.getElementById('sf').onsubmit=e=>{e.preventDefault();let f=e.target,p=db.products.find(x=>x.id===f.elements.namedItem("product").value),type=f.elements.namedItem("type").value,q=+f.elements.namedItem("qty").value,note=f.elements.namedItem("note").value;if(type==='New supply'){db.moves.push({id:'mv'+Date.now(),date:new Date().toISOString(),product:p.name,productId:p.id,type,qty:q,note,supplyStatus:'Pending'});save();closeModal();render();toast('تم تسجيل التوريد كجديد دون إضافة المخزون');return}let delta=type==='Add stock'?q:type==='Correction'?q-p.stock:-q;if(type==='Damaged / expired')delta=-q;if(p.stock+delta<0)return toast('Stock cannot go below zero');p.stock+=delta;db.moves.push({id:'mv'+Date.now(),date:new Date().toISOString(),product:p.name,productId:p.id,type,qty:delta,note});save();closeModal();render()}}
 function routineCard(r){return `<div class="routine"><div class="rimg">${r.img?`<img src="${r.img}" style="width:100%;height:100%;object-fit:cover">`:'🌸'}</div><div class="rbody"><h3>${esc(r.name)}</h3><p>${esc(r.description||'')}</p><strong class="price">${r.price?money(r.price):''}</strong>${r.products?`<p>${esc(r.products)}</p>`:''}</div></div>`}function routinesPage(){return `<div class="section-head"><div><h2>Routines</h2><p>Skin routines and promotional banner management</p></div><button class="btn" onclick="routineForm()">＋ Add routine</button></div><div class="routinegrid">${db.routines.map(routineCard).join('')||'<div class="emptybox">No routines added yet.</div>'}</div><div class="panel"><h3>Routine list</h3>${db.routines.map(r=>`<div class="cartrow"><span>${esc(r.name)}</span><button class="btn danger small" onclick="deleteRoutine('${r.id}')">Delete</button></div>`).join('')}</div>`}function routineForm(){openModal(`<h2>New routine</h2><form id="rf"><div class="formgrid"><div class="field"><label>Routine name</label><input name="name" required></div><div class="field"><label>Price EGP (optional)</label><input name="price" type="number"></div><div class="field"><label>Banner image</label><input name="img" type="file" accept="image/*"></div><div class="field"><label>Products included</label><input name="products"></div><div class="field"><label>Description</label><textarea name="description"></textarea></div></div><button class="btn" style="margin-top:12px">Save routine</button></form>`);document.getElementById('rf').onsubmit=async e=>{e.preventDefault();let f=e.target;db.routines.push({id:'r'+Date.now(),name:f.elements.namedItem("name").value,price:+f.elements.namedItem("price").value,products:f.elements.namedItem("products").value,description:f.elements.namedItem("description").value,img:f.elements.namedItem("img").files[0]?await fileData(f.elements.namedItem("img").files[0]):''});save();closeModal();render()}}function deleteRoutine(id){if(confirm('Delete routine?')){db.routines=db.routines.filter(r=>r.id!==id);save();render()}}
