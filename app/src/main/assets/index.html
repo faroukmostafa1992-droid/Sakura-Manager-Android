@@ -227,7 +227,7 @@ async function sakuraPrintOrderBLE(o){
  }catch(err){console.error('SC03h print error',err);sakuraPrinterToast('فشلت الطباعة: '+(err.message||'خطأ اتصال'))}
 }
 
-async async function printInvoice(id){
+async function printInvoice(id){
  const o=db.orders.find(x=>x.id===id);if(!o)return;
  if((window.SakuraAndroid&&window.SakuraAndroid.printPrinterData)||(window.isSecureContext&&navigator.bluetooth)){await sakuraPrintOrderBLE(o);return;}
  if(!window.isSecureContext||!navigator.bluetooth){sakuraPrinterToast('للطباعة المباشرة افتح Sakura من HTTPS في Chrome ثم اتصل بالطابعة. سيتم فتح معاينة الطباعة العادية الآن.');}
