@@ -22,6 +22,9 @@ import java.util.UUID;
 import java.util.ArrayList;
 import java.util.List;
 import android.content.ContentValues;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
 import android.content.Intent;
 import android.content.ClipData;
 import android.net.Uri;
@@ -47,6 +50,22 @@ public class MainActivity extends Activity {
     private BluetoothGatt printerGatt;
     private BluetoothDevice printerDevice;
     private int printerRetryCount=0;
+    private boolean bondReceiverRegistered=false;
+    private final BroadcastReceiver printerBondReceiver=new BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent intent){
+            if(!BluetoothDevice.ACTION_BOND_STATE_CHANGED.equals(intent.getAction())) return;
+            BluetoothDevice device=intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+            if(device==null || printerDevice==null || !device.getAddress().equals(printerDevice.getAddress())) return;
+            int state=intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE,BluetoothDevice.ERROR);
+            if(state==BluetoothDevice.BOND_BONDED){
+                printerStatus("تم اقتران الطابعة بنجاح، جاري الاتصال بها...",false);
+                new Handler(Looper.getMainLooper()).postDelayed(()->connectGattAfterPair(device),700);
+            } else if(state==BluetoothDevice.BOND_NONE){
+                printerConnecting=false;
+                printerStatus("لم يكتمل اقتران الطابعة. وافق على طلب Pair من الهاتف ثم أعد المحاولة.",false);
+            }
+        }
+    };
     private BluetoothGattCharacteristic printerWrite;
     private volatile boolean printerReady=false;
     private volatile boolean printerConnecting=false;
@@ -60,6 +79,10 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        IntentFilter bondFilter=new IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
+        if(Build.VERSION.SDK_INT>=33) registerReceiver(printerBondReceiver,bondFilter,Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(printerBondReceiver,bondFilter);
+        bondReceiverRegistered=true;
         webView = new WebView(this);
         setContentView(webView);
         WebSettings settings = webView.getSettings();
@@ -151,19 +174,51 @@ public class MainActivity extends Activity {
 
     private void connectPrinterDevice(BluetoothDevice device,int mode) {
         try {
-            if(printerGatt!=null) closePrinterGatt(printerGatt);
-            printerGatt=null; printerWrite=null; printerReady=false; printerConnecting=true;
             printerDevice=device;
             printerRetryCount=mode;
-            printerStatus("جاري إنشاء اتصال Bluetooth بالطابعة...",false);
-            printerGatt=device.connectGatt(this,false,gattCallback,BluetoothDevice.TRANSPORT_LE);
+            printerConnecting=true; printerReady=false;
+            if(printerGatt!=null) closePrinterGatt(printerGatt);
+            printerGatt=null; printerWrite=null;
+            int bondState=device.getBondState();
+            if(bondState!=BluetoothDevice.BOND_BONDED){
+                printerStatus("جاري اقتران الطابعة أولاً. وافق على طلب Pair إذا ظهر على الهاتف...",false);
+                if(bondState==BluetoothDevice.BOND_BONDING) return;
+                boolean started=device.createBond();
+                if(!started){
+                    printerConnecting=false;
+                    printerStatus("تعذر بدء اقتران الطابعة. افتح إعدادات Bluetooth واعمل Pair ثم أعد المحاولة.",false);
+                }
+                return;
+            }
+            connectGattAfterPair(device);
         } catch(SecurityException e) {
             printerConnecting=false;
-            printerStatus("صلاحية Bluetooth غير متاحة للتطبيق",false);
+            printerStatus("اسمح للتطبيق بصلاحية Bluetooth والاقتران ثم أعد المحاولة",false);
         } catch(Exception e) {
             printerConnecting=false;
-            printerStatus("تعذر بدء الاتصال بالطابعة: "+e.getMessage(),false);
+            printerStatus("تعذر اقتران/اتصال الطابعة: "+e.getMessage(),false);
         }
+    }
+
+    private void connectGattAfterPair(BluetoothDevice device) {
+        try {
+            if(device.getBondState()!=BluetoothDevice.BOND_BONDED){
+                printerStatus("في انتظار اكتمال Pair مع الطابعة...",false);return;
+            }
+            if(printerGatt!=null) closePrinterGatt(printerGatt);
+            printerGatt=null;printerWrite=null;printerReady=false;printerConnecting=true;
+            printerStatus("تم الاقتران. جاري الاتصال بخدمة الطباعة...",false);
+            printerGatt=device.connectGatt(this,false,gattCallback,BluetoothDevice.TRANSPORT_LE);
+        } catch(Exception e){
+            printerConnecting=false;
+            printerStatus("تم الاقتران لكن فشل بدء الاتصال: "+e.getMessage(),false);
+        }
+    }
+
+    @Override protected void onDestroy(){
+        if(bondReceiverRegistered){try{unregisterReceiver(printerBondReceiver);}catch(Exception ignored){}bondReceiverRegistered=false;}
+        if(printerGatt!=null){closePrinterGatt(printerGatt);printerGatt=null;}
+        super.onDestroy();
     }
 
     private void startPrinterScan() {
