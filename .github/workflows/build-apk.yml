@@ -1,4 +1,4 @@
-name: Build Sakura Manager APK # 1.0.19 add Classic SPP and disconnect race fix # 1.0.6 size filters
+name: Build Sakura Manager APK # 1.0.19 SC03h Classic SPP transport and protocol-correct receipt job # 1.0.6 size filters
 on:
   workflow_dispatch:
   push:
