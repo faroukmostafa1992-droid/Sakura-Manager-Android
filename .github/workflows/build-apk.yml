@@ -1,4 +1,4 @@
-name: Build Sakura Manager APK # 1.0.14 Pair before GATT connect # 1.0.6 size filters
+name: Build Sakura Manager APK # 1.0.15 paired device fallback # 1.0.6 size filters
 on:
   workflow_dispatch:
   push:
