@@ -1,4 +1,4 @@
-name: Build Sakura Manager APK
+name: Build Sakura Manager APK # 1.0.6 size filters
 on:
   workflow_dispatch:
   push:
