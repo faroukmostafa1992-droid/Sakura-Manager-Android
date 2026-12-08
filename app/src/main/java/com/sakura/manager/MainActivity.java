@@ -257,18 +257,11 @@ public class MainActivity extends Activity {
                         normalized.startsWith("walkprint") || normalized.startsWith("funprint");
                     if((knownName || hasIprintService) && !found[0]){
                         found[0]=true; try{scanner.stopScan(this);}catch(Exception ignored){}
-                        BluetoothDevice target=device;
-                        // Prefer the exact Android-paired device confirmed by the user.
-                        try{
-                            BluetoothManager bm=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);
-                            BluetoothAdapter ba=bm==null?null:bm.getAdapter();
-                            if(ba!=null) for(BluetoothDevice bonded:ba.getBondedDevices()){
-                                if(TARGET_PRINTER_MAC.equalsIgnoreCase(bonded.getAddress())){target=bonded;break;}
-                            }
-                        }catch(SecurityException ignored){}
-                        final BluetoothDevice targetDevice=target;
-                        final String deviceName=(name==null || name.trim().isEmpty())?TARGET_PRINTER_NAME:name;
-                        runOnUiThread(()->{ printerStatus("تم العثور على الطابعة "+deviceName+"؛ سيتم استخدام الجهاز المقترن "+TARGET_PRINTER_NAME+" ("+TARGET_PRINTER_MAC+")...",false); connectPrinterDevice(targetDevice,0); });
+                        // IMPORTANT: connect to the BLE scan result itself. Android's bonded
+                        // Classic address may differ from the printer's BLE private/random address.
+                        final BluetoothDevice targetDevice=device;
+                        final String deviceName=(name==null || name.trim().isEmpty())?"SC03h BLE":name;
+                        runOnUiThread(()->{ printerStatus("تم العثور على بث الطابعة "+deviceName+"؛ جاري الاتصال بنفس عنوان BLE المكتشف...",false); connectPrinterDevice(targetDevice,0); });
                     }
                 }
                 @Override public void onScanFailed(int error){printerStatus("فشل البحث عن الطابعة ("+error+")",false);}
@@ -351,7 +344,20 @@ public class MainActivity extends Activity {
                     }
                 }
             }
-            if(selectedWrite==null){printerConnecting=false;printerStatus("اتصلت الطابعة لكن لم يتم العثور على منفذ كتابة متوافق",false);return;}
+            if(selectedWrite==null){
+                printerConnecting=false;
+                StringBuilder diag=new StringBuilder("لا يوجد منفذ كتابة. الخدمات المكتشفة: ");
+                for(android.bluetooth.BluetoothGattService svc:gatt.getServices()){
+                    diag.append(svc.getUuid().toString()).append(" [");
+                    for(BluetoothGattCharacteristic ch:svc.getCharacteristics()){
+                        diag.append(ch.getUuid().toString()).append(":").append(ch.getProperties()).append(", ");
+                    }
+                    diag.append("] ");
+                }
+                String details=diag.toString();
+                if(details.length()>850) details=details.substring(0,850);
+                printerStatus(details,false);return;
+            }
             if(printerNotifyDescriptors.isEmpty()){printerConnecting=false;printerStatus("تم العثور على منفذ الطباعة لكن الطابعة لا تعرض قناة إشعارات BLE المطلوبة",false);return;}
             printerWrite=selectedWrite;
             printerGatt=gatt;
