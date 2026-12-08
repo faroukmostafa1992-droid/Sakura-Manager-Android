@@ -536,10 +536,30 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void printPrinterData(String base64) {
             try {
-                byte[] data=Base64.decode(base64,Base64.DEFAULT);
-                if(printerReady && printerGatt!=null && printerWrite!=null){sendPrinterBytes(data);return;}
-                if(printerConnecting){pendingPrinterData=data;printerStatus("الطابعة تتصل الآن؛ سيتم إرسال الفاتورة تلقائيًا بعد اكتمال الاتصال",false);return;}
-                printerStatus("الطابعة غير متصلة. اضغط Connect SC03h وانتظر رسالة نجاح الاتصال قبل الطباعة.",false);
+                final byte[] data=Base64.decode(base64,Base64.DEFAULT);
+                runOnUiThread(()->{
+                    try{
+                        if(printerSocket!=null && printerSocket.isConnected() && printerSocketOut!=null){
+                            sendPrinterBytes(data);return;
+                        }
+                        if(printerReady && printerGatt!=null && printerWrite!=null){
+                            sendPrinterBytes(data);return;
+                        }
+                        // Queue the print job and connect automatically on the paired Classic SPP channel.
+                        pendingPrinterData=data;
+                        if(printerConnecting){
+                            printerStatus("جاري الاتصال بالطابعة؛ ستتم الطباعة تلقائيًا فور جاهزيتها...",false);return;
+                        }
+                        if(!hasBluetoothPermissions()){
+                            if(Build.VERSION.SDK_INT>=31) requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},BT_PERMISSION);
+                            else if(Build.VERSION.SDK_INT>=23) requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION},BT_PERMISSION);
+                            printerStatus("اسمح بصلاحيات Bluetooth مرة واحدة؛ سيكتمل الاتصال والطباعة تلقائيًا.",false);
+                            return;
+                        }
+                        printerStatus("لمسة واحدة: جاري الاتصال بالطابعة المقترنة ثم طباعة التقرير/الفاتورة...",false);
+                        startClassicPrinterConnection();
+                    }catch(Exception e){pendingPrinterData=null;printerStatus("تعذر بدء الطباعة تلقائيًا: "+e.getMessage(),false);}
+                });
             } catch(Exception e){printerStatus("تعذر تجهيز الفاتورة للطباعة: "+e.getMessage(),false);}
         }
         @JavascriptInterface public void shareInvoiceJpg(String base64, String caption, String fileName) {
