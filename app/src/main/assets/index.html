@@ -116,10 +116,12 @@ const SAKURA_BLE_WRITE='0000ae01-0000-1000-8000-00805f9b34fb';
 const SAKURA_BLE_NOTIFY='0000ae02-0000-1000-8000-00805f9b34fb';
 let sakuraPrinterDevice=null,sakuraPrinterServer=null,sakuraPrinterWrite=null,sakuraPrinterConnected=false;
 function sakuraPrinterToast(msg){if(typeof toast==='function')toast(msg);else alert(msg)}
+window.onNativePrinterStatus=function(message,ready){sakuraPrinterConnected=!!ready;sakuraPrinterToast(message)};
 function sakuraCrc8(bytes){let crc=0;for(const b of bytes){crc^=b;for(let i=0;i<8;i++)crc=(crc&0x80)?((crc<<1)^7):(crc<<1);crc&=255}return crc}
 function sakuraPacket(op,payload=[]){const n=payload.length,out=new Uint8Array(8+n);out.set([0x51,0x78,op,0,n&255,(n>>8)&255]);out.set(payload,6);out[6+n]=sakuraCrc8(payload);out[7+n]=255;return out}
 function sakuraJoinPackets(parts){const out=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let at=0;for(const p of parts){out.set(p,at);at+=p.length}return out}
 async function connectSakuraPrinter(){
+ if(window.SakuraAndroid && window.SakuraAndroid.connectPrinter){SakuraAndroid.connectPrinter();return true;}
  if(!window.isSecureContext || !navigator.bluetooth){
   const why=!window.isSecureContext?'الصفحة مفتوحة من ملف محلي أو عنوان غير آمن. افتحها من HTTPS في Chrome.':'المتصفح الحالي لا يدعم Web Bluetooth. استخدم Chrome على Android.';
   sakuraPrinterToast(why);return false;
@@ -212,6 +214,9 @@ function sakuraBitmapPackets(img){
  const data=img.data,packets=[];for(let y=0;y<img.height;y++){const row=new Uint8Array(48);for(let x=0;x<384;x++){const k=(y*384+x)*4,lum=.299*data[k]+.587*data[k+1]+.114*data[k+2];if(lum<160)row[x>>3]|=1<<(7-(x&7))}packets.push(sakuraPacket(0xA2,row))}return packets;
 }
 async function sakuraPrintOrderBLE(o){
+ if(window.SakuraAndroid && window.SakuraAndroid.printPrinterData){
+  try{const packets=[sakuraPacket(0xA3,[0x00]),sakuraPacket(0xA4,[0x33]),sakuraPacket(0xAF,[0x70,0x44]),sakuraPacket(0xBE,[0x00]),sakuraPacket(0xBD,[0x23]),...sakuraBitmapPackets(sakuraReceiptImage(o))];for(let i=0;i<50;i++)packets.push(sakuraPacket(0xBD,[0x23]));const bytes=sakuraJoinPackets(packets);let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+8192,bytes.length)));SakuraAndroid.printPrinterData(btoa(binary));return;}catch(e){sakuraPrinterToast('فشلت الطباعة: '+(e.message||'خطأ'));return;}
+ }
  if(!sakuraPrinterConnected){const ok=await connectSakuraPrinter();if(!ok)return}
  try{
   sakuraPrinterToast('جاري تجهيز وإرسال الفاتورة...');
@@ -222,9 +227,9 @@ async function sakuraPrintOrderBLE(o){
  }catch(err){console.error('SC03h print error',err);sakuraPrinterToast('فشلت الطباعة: '+(err.message||'خطأ اتصال'))}
 }
 
-async function printInvoice(id){
+async async function printInvoice(id){
  const o=db.orders.find(x=>x.id===id);if(!o)return;
- if(window.isSecureContext&&navigator.bluetooth){await sakuraPrintOrderBLE(o);return;}
+ if((window.SakuraAndroid&&window.SakuraAndroid.printPrinterData)||(window.isSecureContext&&navigator.bluetooth)){await sakuraPrintOrderBLE(o);return;}
  if(!window.isSecureContext||!navigator.bluetooth){sakuraPrinterToast('للطباعة المباشرة افتح Sakura من HTTPS في Chrome ثم اتصل بالطابعة. سيتم فتح معاينة الطباعة العادية الآن.');}
  const itemRows=(o.items||[]).map(i=>{
   const qty=Number(i.qty||0),price=Number(i.price||0),total=qty*price;
