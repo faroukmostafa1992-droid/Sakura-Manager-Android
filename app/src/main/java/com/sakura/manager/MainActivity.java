@@ -263,7 +263,34 @@ public class MainActivity extends Activity {
             ScanSettings scanSettings=new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
             scanner.startScan(null,scanSettings,callback);
             new Handler(Looper.getMainLooper()).postDelayed(()->{
-                if(!found[0]){try{scanner.stopScan(callback);}catch(Exception ignored){} printerStatus("لم يتم العثور على طابعة iPrint متوافقة. شغّل الطابعة وتأكد من شحنها، ثم أعد المحاولة.",false);}
+                if(!found[0]){
+                    try{scanner.stopScan(callback);}catch(Exception ignored){}
+                    // Fallback: the printer may be paired in Android but not expose its name in BLE advertisements.
+                    try{
+                        BluetoothManager bm=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);
+                        BluetoothAdapter ba=bm==null?null:bm.getAdapter();
+                        BluetoothDevice pairedPrinter=null;
+                        if(ba!=null){
+                            for(BluetoothDevice bonded:ba.getBondedDevices()){
+                                String bondedName=bonded.getName();
+                                if(bondedName!=null && bondedName.toLowerCase(java.util.Locale.ROOT).startsWith("sc03h")){
+                                    pairedPrinter=bonded;break;
+                                }
+                            }
+                        }
+                        if(pairedPrinter!=null){
+                            final BluetoothDevice fallbackDevice=pairedPrinter;
+                            printerStatus("لم يظهر اسم الطابعة في بث BLE، لكن وجدناها ضمن الأجهزة المقترنة ("+fallbackDevice.getName()+"). جاري تجربة الاتصال...",false);
+                            connectPrinterDevice(fallbackDevice,0);
+                        } else {
+                            printerStatus("لم نجد الطابعة في بحث BLE أو ضمن الأجهزة المقترنة. تأكد من تشغيلها وإغلاق تطبيق iPrint ثم أعد المحاولة.",false);
+                        }
+                    }catch(SecurityException e){
+                        printerStatus("اسمح للتطبيق بصلاحية الأجهزة القريبة للوصول إلى الطابعة المقترنة.",false);
+                    }catch(Exception e){
+                        printerStatus("تعذر العثور على الطابعة المقترنة: "+e.getMessage(),false);
+                    }
+                }
             },12000);
         } catch(SecurityException e){printerStatus("اسمح للتطبيق بصلاحية Bluetooth ثم أعد المحاولة",false);}
         catch(Exception e){printerStatus("تعذر البحث عن الطابعة: "+e.getMessage(),false);}
