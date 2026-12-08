@@ -19,6 +19,8 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.List;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.ClipData;
@@ -53,6 +55,8 @@ public class MainActivity extends Activity {
     private final UUID printerServiceUuid=UUID.fromString("0000ae30-0000-1000-8000-00805f9b34fb");
     private final UUID printerWriteUuid=UUID.fromString("0000ae01-0000-1000-8000-00805f9b34fb");
     private final UUID printerNotifyUuid=UUID.fromString("0000ae02-0000-1000-8000-00805f9b34fb");
+    private final List<BluetoothGattDescriptor> printerNotifyDescriptors=new ArrayList<>();
+    private int printerNotifyIndex=0;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -232,17 +236,60 @@ public class MainActivity extends Activity {
         }
         @Override public void onServicesDiscovered(BluetoothGatt gatt,int status){
             if(status!=BluetoothGatt.GATT_SUCCESS){printerConnecting=false;printerStatus("تعذر قراءة خدمات الطابعة (رمز "+status+")",false);return;}
-            android.bluetooth.BluetoothGattService service=gatt.getService(printerServiceUuid);
-            if(service==null){printerConnecting=false;StringBuilder ids=new StringBuilder();for(android.bluetooth.BluetoothGattService item:gatt.getServices()){if(ids.length()>0)ids.append(", ");ids.append(item.getUuid().toString());}printerStatus("اتصلت الطابعة لكن خدمة AE30 غير موجودة. الخدمات: "+(ids.length()==0?"لا توجد":ids.toString()),false);return;}
-            printerWrite=service.getCharacteristic(printerWriteUuid);
-            BluetoothGattCharacteristic notify=service.getCharacteristic(printerNotifyUuid);
-            if(printerWrite==null){printerConnecting=false;printerStatus("خدمة AE30 موجودة لكن قناة AE01 غير موجودة",false);return;}
-            if(notify!=null){
-                gatt.setCharacteristicNotification(notify,true);
-                BluetoothGattDescriptor d=notify.getDescriptor(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"));
-                if(d!=null){d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);gatt.writeDescriptor(d);}
+            BluetoothGattCharacteristic selectedWrite=null;
+            int bestRank=99;
+            printerNotifyDescriptors.clear();
+            for(android.bluetooth.BluetoothGattService service:gatt.getServices()){
+                for(BluetoothGattCharacteristic ch:service.getCharacteristics()){
+                    String uuid=ch.getUuid().toString().toLowerCase(java.util.Locale.ROOT);
+                    int rank=uuid.endsWith("ae01")?0:uuid.endsWith("ae3b")?1:uuid.endsWith("ae10")?2:uuid.endsWith("ffe1")?3:uuid.endsWith("ff01")?4:uuid.endsWith("ff02")?5:99;
+                    boolean writable=(ch.getProperties() & (BluetoothGattCharacteristic.PROPERTY_WRITE|BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE))!=0;
+                    if(writable && rank<bestRank){selectedWrite=ch;bestRank=rank;}
+                    boolean notifiable=(ch.getProperties() & (BluetoothGattCharacteristic.PROPERTY_NOTIFY|BluetoothGattCharacteristic.PROPERTY_INDICATE))!=0;
+                    if(notifiable){
+                        try{gatt.setCharacteristicNotification(ch,true);}catch(Exception ignored){}
+                        BluetoothGattDescriptor cccd=ch.getDescriptor(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"));
+                        if(cccd!=null)printerNotifyDescriptors.add(cccd);
+                    }
+                }
             }
-            printerGatt=gatt;printerConnecting=false;printerReady=true;printerStatus("تم الاتصال بالطابعة وتجهيزها للطباعة",true);byte[] queued=pendingPrinterData;pendingPrinterData=null;if(queued!=null)sendPrinterBytes(queued);
+            if(selectedWrite==null){printerConnecting=false;printerStatus("اتصلت الطابعة لكن لم يتم العثور على منفذ كتابة متوافق",false);return;}
+            if(printerNotifyDescriptors.isEmpty()){printerConnecting=false;printerStatus("تم العثور على منفذ الطباعة لكن الطابعة لا تعرض قناة إشعارات BLE المطلوبة",false);return;}
+            printerWrite=selectedWrite;
+            printerGatt=gatt;
+            printerNotifyIndex=0;
+            printerStatus("تم العثور على قناة الطباعة؛ جاري تفعيل إشعارات الطابعة...",false);
+            writeNextPrinterNotification(gatt);
+        }
+        @Override public void onDescriptorWrite(BluetoothGatt gatt,BluetoothGattDescriptor descriptor,int status){
+            if(status!=BluetoothGatt.GATT_SUCCESS){
+                printerConnecting=false;printerReady=false;
+                printerStatus("فشل تفعيل إشعارات الطابعة (رمز "+status+")",false);
+                return;
+            }
+            printerNotifyIndex++;
+            writeNextPrinterNotification(gatt);
+        }
+        private void writeNextPrinterNotification(BluetoothGatt gatt){
+            if(printerNotifyIndex>=printerNotifyDescriptors.size()){
+                printerConnecting=false;printerReady=true;printerGatt=gatt;
+                printerStatus("تم الاتصال بالطابعة وتفعيل قناة الطباعة",true);
+                byte[] queued=pendingPrinterData;pendingPrinterData=null;
+                if(queued!=null)sendPrinterBytes(queued);
+                return;
+            }
+            BluetoothGattDescriptor d=printerNotifyDescriptors.get(printerNotifyIndex);
+            BluetoothGattCharacteristic ch=d.getCharacteristic();
+            byte[] value=(ch.getProperties() & BluetoothGattCharacteristic.PROPERTY_NOTIFY)!=0
+                ? BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                : BluetoothGattDescriptor.ENABLE_INDICATION_VALUE;
+            boolean started;
+            if(Build.VERSION.SDK_INT>=33) started=gatt.writeDescriptor(d,value)==BluetoothGatt.GATT_SUCCESS;
+            else {d.setValue(value);started=gatt.writeDescriptor(d);}
+            if(!started){
+                printerConnecting=false;printerReady=false;
+                printerStatus("تعذر تفعيل إشعارات الطابعة؛ أعد الاتصال",false);
+            }
         }
         @Override public void onCharacteristicWrite(BluetoothGatt gatt,BluetoothGattCharacteristic characteristic,int status){synchronized(btLock){btLock.notifyAll();}}
     };
