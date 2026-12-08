@@ -2,7 +2,7 @@ name: Build Sakura Manager APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, sakura-manager-v1.0.5-build ]
     paths:
       - 'app/**'
       - 'build.gradle'
