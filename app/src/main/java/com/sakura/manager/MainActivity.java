@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
     private BluetoothGatt printerGatt;
     private BluetoothSocket printerSocket;
     private OutputStream printerSocketOut;
+    private volatile boolean printerSppPaused=false;
     private final UUID printerSppUuid=UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private BluetoothDevice printerDevice;
     private int printerRetryCount=0;
@@ -227,6 +228,8 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy(){
         if(bondReceiverRegistered){try{unregisterReceiver(printerBondReceiver);}catch(Exception ignored){}bondReceiverRegistered=false;}
         if(printerGatt!=null){closePrinterGatt(printerGatt);printerGatt=null;}
+        try{if(printerSocket!=null)printerSocket.close();}catch(Exception ignored){}
+        printerSocket=null;printerSocketOut=null;
         super.onDestroy();
     }
 
@@ -417,6 +420,32 @@ public class MainActivity extends Activity {
         @Override public void onCharacteristicWrite(BluetoothGatt gatt,BluetoothGattCharacteristic characteristic,int status){synchronized(btLock){btLock.notifyAll();}}
     };
 
+    private void startSppReader(BluetoothSocket socket){
+        new Thread(()->{
+            byte[] carry=new byte[2048];int used=0;byte[] incoming=new byte[512];
+            try{
+                java.io.InputStream in=socket.getInputStream();
+                while(socket.isConnected()){
+                    int n=in.read(incoming);if(n<0)break;
+                    if(n==0)continue;
+                    int copy=Math.min(n,carry.length-used);
+                    if(copy<=0){used=0;copy=Math.min(n,carry.length);}
+                    System.arraycopy(incoming,0,carry,used,copy);used+=copy;
+                    int at=0;
+                    while(at+8<=used){
+                        if((carry[at]&255)==0x51 && (carry[at+1]&255)==0x78){
+                            int len=(carry[at+4]&255)|((carry[at+5]&255)<<8);
+                            int frameLen=8+len;if(at+frameLen>used)break;
+                            if((carry[at+2]&255)==0xAE && len>0)printerSppPaused=(carry[at+6]&255)==0x10;
+                            at+=frameLen;
+                        }else at++;
+                    }
+                    if(at>0){System.arraycopy(carry,at,carry,0,used-at);used-=at;}
+                }
+            }catch(Exception ignored){printerSppPaused=false;}
+        },"Sakura-SPP-Reader").start();
+    }
+
     private void startClassicPrinterConnection(){
         printerConnecting=true;printerReady=false;
         new Thread(()->{
@@ -443,6 +472,8 @@ public class MainActivity extends Activity {
                 }
                 printerSocket=socket;
                 printerSocketOut=socket.getOutputStream();
+                printerSppPaused=false;
+                startSppReader(socket);
                 printerGatt=null;printerWrite=null;
                 printerConnecting=false;printerReady=true;
                 printerStatus("تم الاتصال بالطابعة عبر Bluetooth Classic SPP — منفذ الكتابة جاهز",true);
@@ -464,6 +495,9 @@ public class MainActivity extends Activity {
                     for(int offset=0;offset<data.length;offset+=180){
                         int end=Math.min(offset+180,data.length);
                         byte[] chunk=java.util.Arrays.copyOfRange(data,offset,end);
+                        long waitUntil=System.currentTimeMillis()+10000;
+                        while(printerSppPaused && System.currentTimeMillis()<waitUntil)Thread.sleep(20);
+                        if(printerSppPaused)throw new Exception("الطابعة أوقفت استقبال البيانات (Buffer full)");
                         printerSocketOut.write(chunk);printerSocketOut.flush();
                         Thread.sleep(4);
                     }
