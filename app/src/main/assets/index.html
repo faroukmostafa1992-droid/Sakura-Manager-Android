@@ -213,7 +213,61 @@ function sakuraReceiptImage(o){
 function sakuraBitmapPackets(img){
  const data=img.data,packets=[];for(let y=0;y<img.height;y++){const row=new Uint8Array(48);for(let x=0;x<384;x++){const k=(y*384+x)*4,lum=.299*data[k]+.587*data[k+1]+.114*data[k+2];if(lum<160)row[x>>3]|=1<<(x&7)}packets.push(sakuraPacket(0xA2,row))}return packets;
 }
-function sakuraBuildSc03hJob(o){
+function sakuraBuildSc03hJobFromImage(img){
+ const rows=sakuraBitmapPackets(img);
+ const packets=[
+  sakuraPacket(0xA4,[0x33]),sakuraPacket(0xAF,[0x88,0x13]),
+  sakuraPacket(0xBE,[0x00]),sakuraPacket(0xBD,[0x0A]),
+  sakuraPacket(0xA6,[0xAA,0x55,0x17,0x38,0x44,0x5F,0x5F,0x5F,0x44,0x38,0x2C])
+ ];
+ rows.forEach((p,i)=>{packets.push(p);if(i>0&&(i+1)%200===0)packets.push(sakuraPacket(0xBD,[0x0A]))});
+ packets.push(sakuraPacket(0xA6,[0xAA,0x55,0x17,0,0,0,0,0,0,0,0x17]),sakuraPacket(0xBD,[0x19]),sakuraPacket(0xA1,[0x60,0x00]),sakuraPacket(0xA3,[0x00]));
+ return sakuraJoinPackets(packets);
+}
+function sakuraBuildSc03hJob(o){return sakuraBuildSc03hJobFromImage(sakuraReceiptImage(o))}
+function sakuraReportImage(){
+ const width=384,margin=16,content=width-margin*2,rows=[];
+ const add=(text,size=15,bold=false,align='right',gap=4)=>rows.push({text:String(text??''),size,bold,align,gap});
+ const orders=(db.orders||[]).slice().sort((a,b)=>new Date(a.date)-new Date(b.date));
+ const delivered=orders.filter(o=>o.status==='Delivered');
+ const sales=delivered.reduce((s,o)=>s+(o.items||[]).reduce((a,i)=>a+Number(i.qty||0)*Number(i.price||0),0),0);
+ const cogs=delivered.reduce((s,o)=>s+(o.items||[]).reduce((a,i)=>a+Number(i.qty||0)*Number(i.cost||0),0),0);
+ const expenses=(db.expenses||[]).reduce((s,e)=>s+Number(e.amount||0),0);
+ const shipping=delivered.reduce((s,o)=>s+Number(o.shipping||0),0);
+ add('SAKURA COSMETICS',24,true,'center',2);add('SALES & ORDERS REPORT',17,true,'center',3);
+ add(new Date().toLocaleString('en-GB'),12,false,'center',8);
+ add('SUMMARY',18,true,'center',5);
+ add('All orders: '+orders.length,15,true);add('Delivered orders: '+delivered.length,15);
+ add('Product sales: '+money(sales),16,true);add('Product cost: '+money(cogs),15);
+ add('Gross profit: '+money(sales-cogs),16,true);add('Expenses: '+money(expenses),15);
+ add('Net profit: '+money(sales-cogs-expenses),17,true);
+ add('Shipping (separate): '+money(shipping),14,false,'right',8);
+ add('--------------------------------',13,false,'center',5);
+ for(const o of orders){
+  add((o.number||'Order')+' · '+(o.status||'New'),17,true,'right',2);
+  add(new Date(o.date).toLocaleDateString('en-GB'),12,false,'right',2);
+  if(o.customer?.name)add(o.customer.name,13,false,'right',2);
+  for(const it of(o.items||[]))add((it.name||'')+(it.size?' '+it.size:'')+'  '+Number(it.qty||0)+' × '+money(it.price),13,false,'right',2);
+  add('Products: '+money(Number(o.productTotal||0))+' | Shipping: '+money(Number(o.shipping||0)),13,true,'right',5);
+  add('--------------------------------',12,false,'center',5);
+ }
+ add('END OF REPORT',14,true,'center',10);
+ const measure=document.createElement('canvas').getContext('2d');let height=16;
+ for(const r of rows){measure.font=(r.bold?'bold ':'')+r.size+'px Tahoma, Arial, sans-serif';r.lines=sakuraWrapText(measure,r.text,content);height+=r.lines.length*(r.size+5)+r.gap}
+ const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.fillStyle='#000';let y=10;
+ for(const r of rows){ctx.font=(r.bold?'bold ':'')+r.size+'px Tahoma, Arial, sans-serif';ctx.textAlign=r.align;ctx.direction='rtl';const x=r.align==='center'?width/2:(r.align==='left'?margin:width-margin);for(const line of r.lines){y+=r.size+3;ctx.fillText(line,x,y,content)}y+=r.gap}
+ return ctx.getImageData(0,0,width,height);
+}
+function sakuraPrintReportThermal(){
+ try{
+  const bytes=sakuraBuildSc03hJobFromImage(sakuraReportImage());
+  let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+8192,bytes.length)));
+  SakuraAndroid.printPrinterData(btoa(binary));
+  toast('جاري إرسال التقرير الكامل إلى طابعة SC03h');
+ }catch(e){console.error('SC03h report print failed',e);toast('تعذر تجهيز التقرير للطباعة: '+(e.message||'خطأ'))}
+}
+
  const rows=sakuraBitmapPackets(sakuraReceiptImage(o));
  const packets=[
   sakuraPacket(0xA4,[0x33]),
@@ -323,6 +377,7 @@ function expensesPage(){return `<div class="section-head"><div><h2>Expenses</h2>
 function reportsPage(){let delivered=db.orders.filter(o=>o.status==='Delivered'),sales=delivered.reduce((s,o)=>s+o.items.reduce((a,i)=>a+i.qty*i.price,0),0),cogs=delivered.reduce((s,o)=>s+o.items.reduce((a,i)=>a+i.qty*i.cost,0),0),expenses=db.expenses.reduce((s,e)=>s+e.amount,0),inv=db.products.reduce((s,p)=>s+p.stock*p.cost,0);return `<div class="section-head"><div><h2>Sales & Reports</h2><p>Excel report by selected date range · delivered sales only</p></div><button class="btn alt" onclick="printAllOrdersReport()">طباعة كل الطلبات · 58mm</button></div><div class="panel"><h3>Excel report period</h3><div class="formgrid"><div class="field"><label>From date</label><input id="reportFrom" type="date"></div><div class="field"><label>To date</label><input id="reportTo" type="date"></div></div><div class="actions"><button class="btn" onclick="exportExcel()">⬇ تحميل تقرير Excel (.xlsx)</button><button class="btn alt" onclick="clearReportDates()">كل الفترات</button></div><p class="muted">الملف يحتوي ملخص، الطلبات، تفاصيل المنتجات المباعة، المصروفات، والمخزون وحركة المخزون. الشحن منفصل ولا يدخل في مبيعات المنتجات.</p></div><div class="stats"><div class="stat"><label>Delivered product sales</label><strong>${money(sales)}</strong></div><div class="stat"><label>Cost of products sold</label><strong>${money(cogs)}</strong></div><div class="stat"><label>Gross profit</label><strong>${money(sales-cogs)}</strong></div><div class="stat"><label>Net profit</label><strong>${money(sales-cogs-expenses)}</strong></div></div><div class="stats" style="margin-top:12px"><div class="stat"><label>Expenses</label><strong>${money(expenses)}</strong></div><div class="stat"><label>Inventory value</label><strong>${money(inv)}</strong></div><div class="stat"><label>Delivered orders</label><strong>${delivered.length}</strong></div><div class="stat"><label>Shipping collected (delivered)</label><strong>${money(delivered.reduce((s,o)=>s+o.shipping,0))}</strong></div></div><div class="panel"><h3>Accounting rules</h3><p>Product revenue = delivered orders only. Shipping is kept separate. COGS = delivered quantities × saved unit cost. Net profit = product revenue − COGS − expenses. New/confirmed/preparing/out for delivery orders are not sales.</p></div>`}
 function clearReportDates(){let a=document.getElementById('reportFrom'),b=document.getElementById('reportTo');if(a)a.value='';if(b)b.value=''}function printAllOrdersReport(){
  if(!db.orders.length){toast('لا توجد طلبات للطباعة');return}
+ if(window.SakuraAndroid&&window.SakuraAndroid.printPrinterData){sakuraPrintReportThermal();return}
  const orderBlocks=db.orders.slice().sort((a,b)=>new Date(a.date)-new Date(b.date)).map(o=>{
   const items=(o.items||[]).map(i=>`<div class="item"><b>${esc(i.name)}${i.size?' · '+esc(i.size):''}</b><div class="line"><span>${Number(i.qty||0)} × ${money(i.price)}</span><b>${money(Number(i.qty||0)*Number(i.price||0))}</b></div></div>`).join('');
   return `<section class="order"><div class="center"><b>${esc(o.number||'')}</b><br>${new Date(o.date).toLocaleString('en-GB')}</div><div class="rule"></div><div class="meta"><span>الحالة</span><b>${esc(o.status||'New')}</b></div><div class="customer"><b>${esc(o.customer?.name||'')}</b><br>${esc(o.customer?.phone||'')}<br>${esc(o.customer?.gov||'')}<br>${esc(o.customer?.address||'')}</div><div class="rule"></div>${items}<div class="rule"></div><div class="tot"><div><span>Products</span><b>${money(o.productTotal)}</b></div><div><span>Shipping</span><b>${money(o.shipping)}</b></div><div class="grand"><span>Total</span><b>${money(Number(o.productTotal||0)+Number(o.shipping||0))}</b></div></div></section>`;
