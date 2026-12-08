@@ -19,6 +19,25 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
+window.__sakuraBootError='';
+window.addEventListener('error',function(e){
+  window.__sakuraBootError=(e.message||'JavaScript error')+' · '+(e.filename||'')+':'+(e.lineno||'');
+  console.error('Sakura boot error',window.__sakuraBootError);
+});
+window.addEventListener('unhandledrejection',function(e){
+  window.__sakuraBootError='Unhandled promise: '+String(e.reason&&e.reason.message||e.reason||'unknown');
+  console.error('Sakura unhandled rejection',window.__sakuraBootError);
+});
+window.addEventListener('load',function(){
+  setTimeout(function(){
+    var nav=document.getElementById('nav'),main=document.getElementById('main');
+    if(nav&&!nav.children.length&&main&&!main.innerHTML.trim()){
+      main.innerHTML='<section class="panel" style="margin-top:24px;direction:ltr;text-align:left"><h3>App startup error</h3><p>'+(window.__sakuraBootError||'The application scripts did not finish starting. Check the internet connection and restart the app.')+'</p><p>Please send this screen to support.</p></section>';
+    }
+  },1200);
+});
+</script>
+<script>
 const SAKURA_SUPABASE_URL="https://eeqjwtkyoyfwxxjsmbyr.supabase.co";const SAKURA_SUPABASE_KEY="sb_publishable_mQknpurUlbZGphFLCRatYA_jFuHGq5P";let cloudClient=null,cloudUser=null,cloudRevision=0,cloudTimer=null,cloudSyncing=false;
 const KEY='sakura_offline_v3';const WA='201113051389';const shipping={'القاهرة / الجيزة':70,'الدلتا / الإسكندرية / مدن القناة':85,'بني سويف / الفيوم / المنيا':85,'أسيوط / سوهاج / قنا':95,'الأقصر / أسوان':100,'الساحل / مرسى مطروح':130,'شرم الشيخ / الغردقة / الوادي الجديد':130,'شمال سيناء':160};
 const seedProducts=[
