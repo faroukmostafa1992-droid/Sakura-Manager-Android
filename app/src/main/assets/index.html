@@ -213,15 +213,37 @@ function sakuraReceiptImage(o){
 function sakuraBitmapPackets(img){
  const data=img.data,packets=[];for(let y=0;y<img.height;y++){const row=new Uint8Array(48);for(let x=0;x<384;x++){const k=(y*384+x)*4,lum=.299*data[k]+.587*data[k+1]+.114*data[k+2];if(lum<160)row[x>>3]|=1<<(x&7)}packets.push(sakuraPacket(0xA2,row))}return packets;
 }
+function sakuraBuildSc03hJob(o){
+ const rows=sakuraBitmapPackets(sakuraReceiptImage(o));
+ const packets=[
+  sakuraPacket(0xA4,[0x33]),
+  sakuraPacket(0xAF,[0x88,0x13]),
+  sakuraPacket(0xBE,[0x00]),
+  sakuraPacket(0xBD,[0x0A]),
+  sakuraPacket(0xA6,[0xAA,0x55,0x17,0x38,0x44,0x5F,0x5F,0x5F,0x44,0x38,0x2C])
+ ];
+ rows.forEach((p,i)=>{packets.push(p);if(i>0&&(i+1)%200===0)packets.push(sakuraPacket(0xBD,[0x0A]))});
+ packets.push(
+  sakuraPacket(0xA6,[0xAA,0x55,0x17,0,0,0,0,0,0,0,0x17]),
+  sakuraPacket(0xBD,[0x19]),
+  sakuraPacket(0xA1,[0x60,0x00]),
+  sakuraPacket(0xA3,[0x00])
+ );
+ return sakuraJoinPackets(packets);
+}
 async function sakuraPrintOrderBLE(o){
  if(window.SakuraAndroid && window.SakuraAndroid.printPrinterData){
-  try{const packets=[sakuraPacket(0xA3,[0x00]),sakuraPacket(0xA4,[0x33]),sakuraPacket(0xAF,[0x88,0x13]),sakuraPacket(0xBE,[0x00]),sakuraPacket(0xBD,[0x0A]),...sakuraBitmapPackets(sakuraReceiptImage(o))];for(let i=0;i<50;i++)packets.push(sakuraPacket(0xBD,[0x23]));const bytes=sakuraJoinPackets(packets);let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+8192,bytes.length)));SakuraAndroid.printPrinterData(btoa(binary));return;}catch(e){sakuraPrinterToast('فشلت الطباعة: '+(e.message||'خطأ'));return;}
+  try{
+   const bytes=sakuraBuildSc03hJob(o);let binary='';
+   for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+8192,bytes.length)));
+   SakuraAndroid.printPrinterData(btoa(binary));return;
+  }catch(e){sakuraPrinterToast('فشلت الطباعة: '+(e.message||'خطأ'));return;}
  }
  if(!sakuraPrinterConnected){const ok=await connectSakuraPrinter();if(!ok)return}
  try{
   sakuraPrinterToast('جاري تجهيز وإرسال الفاتورة...');
-  const packets=[sakuraPacket(0xA3,[0x00]),sakuraPacket(0xA4,[0x33]),sakuraPacket(0xAF,[0x70,0x44]),sakuraPacket(0xBE,[0x00]),sakuraPacket(0xBD,[0x23]),...sakuraBitmapPackets(sakuraReceiptImage(o))];
-  for(let i=0;i<50;i++)packets.push(sakuraPacket(0xBD,[0x23]));
+  const packets=[];const bytes=sakuraBuildSc03hJob(o);
+  for(let i=0;i<bytes.length;i+=180)packets.push(bytes.slice(i,Math.min(i+180,bytes.length)));
   await sakuraBleWritePackets(packets);
   sakuraPrinterToast('تم إرسال الفاتورة. انتظر خروج الورقة بالكامل');
  }catch(err){console.error('SC03h print error',err);sakuraPrinterToast('فشلت الطباعة: '+(err.message||'خطأ اتصال'))}
