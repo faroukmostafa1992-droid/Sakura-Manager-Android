@@ -50,6 +50,8 @@ public class MainActivity extends Activity {
     private BluetoothGatt printerGatt;
     private BluetoothDevice printerDevice;
     private int printerRetryCount=0;
+    private static final String TARGET_PRINTER_MAC="17:1D:FD:71:AA:AA";
+    private static final String TARGET_PRINTER_NAME="SC03h-1D17";
     private boolean bondReceiverRegistered=false;
     private final BroadcastReceiver printerBondReceiver=new BroadcastReceiver(){
         @Override public void onReceive(Context context,Intent intent){
@@ -231,7 +233,7 @@ public class MainActivity extends Activity {
             // A bonded entry alone may be stale and is not proof that the printer is advertising/connectable.
             BluetoothLeScanner scanner=adapter.getBluetoothLeScanner();
             if(scanner==null){printerStatus("تعذر بدء البحث عن الطابعة",false);return;}
-            printerStatus("جاري البحث عن SC03h عبر BLE (AE30 / AF30) أو الأجهزة المقترنة...",false);
+            printerStatus("جاري البحث عن الطابعة المقترنة SC03h-1D17 ("+TARGET_PRINTER_MAC+") عبر Bluetooth...",false);
             final boolean[] found={false};
             final ScanCallback callback=new ScanCallback(){
                 @Override public void onScanResult(int type, ScanResult result){
@@ -255,8 +257,18 @@ public class MainActivity extends Activity {
                         normalized.startsWith("walkprint") || normalized.startsWith("funprint");
                     if((knownName || hasIprintService) && !found[0]){
                         found[0]=true; try{scanner.stopScan(this);}catch(Exception ignored){}
-                        final String deviceName=(name==null || name.trim().isEmpty())?"iPrint-compatible printer":name;
-                        runOnUiThread(()->{ printerStatus("تم العثور على "+deviceName+"، جاري الاتصال...",false); connectPrinterDevice(device,printerRetryCount); });
+                        BluetoothDevice target=device;
+                        // Prefer the exact Android-paired device confirmed by the user.
+                        try{
+                            BluetoothManager bm=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);
+                            BluetoothAdapter ba=bm==null?null:bm.getAdapter();
+                            if(ba!=null) for(BluetoothDevice bonded:ba.getBondedDevices()){
+                                if(TARGET_PRINTER_MAC.equalsIgnoreCase(bonded.getAddress())){target=bonded;break;}
+                            }
+                        }catch(SecurityException ignored){}
+                        final BluetoothDevice targetDevice=target;
+                        final String deviceName=(name==null || name.trim().isEmpty())?TARGET_PRINTER_NAME:name;
+                        runOnUiThread(()->{ printerStatus("تم العثور على الطابعة "+deviceName+"؛ سيتم استخدام الجهاز المقترن "+TARGET_PRINTER_NAME+" ("+TARGET_PRINTER_MAC+")...",false); connectPrinterDevice(targetDevice,0); });
                     }
                 }
                 @Override public void onScanFailed(int error){printerStatus("فشل البحث عن الطابعة ("+error+")",false);}
@@ -274,8 +286,11 @@ public class MainActivity extends Activity {
                         if(ba!=null){
                             for(BluetoothDevice bonded:ba.getBondedDevices()){
                                 String bondedName=bonded.getName();
-                                if(bondedName!=null && bondedName.toLowerCase(java.util.Locale.ROOT).startsWith("sc03h")){
+                                if(TARGET_PRINTER_MAC.equalsIgnoreCase(bonded.getAddress())){
                                     pairedPrinter=bonded;break;
+                                }
+                                if(pairedPrinter==null && bondedName!=null && bondedName.equalsIgnoreCase(TARGET_PRINTER_NAME)){
+                                    pairedPrinter=bonded;
                                 }
                             }
                         }
