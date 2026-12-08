@@ -1,4 +1,4 @@
-name: Build Sakura Manager APK # 1.0.10 paired SC03h fix # 1.0.6 size filters
+name: Build Sakura Manager APK # 1.0.11 queued printer fix # 1.0.6 size filters
 on:
   workflow_dispatch:
   push:
