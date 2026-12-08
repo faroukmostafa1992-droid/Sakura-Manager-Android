@@ -326,23 +326,7 @@ function sakuraPrintReportThermal(){
  }catch(e){console.error('SC03h report print failed',e);toast('تعذر تجهيز التقرير للطباعة: '+(e.message||'خطأ'))}
 }
 
- const rows=sakuraBitmapPackets(sakuraReceiptImage(o));
- const packets=[
-  sakuraPacket(0xA4,[0x33]),
-  sakuraPacket(0xAF,[0x88,0x13]),
-  sakuraPacket(0xBE,[0x00]),
-  sakuraPacket(0xBD,[0x0A]),
-  sakuraPacket(0xA6,[0xAA,0x55,0x17,0x38,0x44,0x5F,0x5F,0x5F,0x44,0x38,0x2C])
- ];
- rows.forEach((p,i)=>{packets.push(p);if(i>0&&(i+1)%200===0)packets.push(sakuraPacket(0xBD,[0x0A]))});
- packets.push(
-  sakuraPacket(0xA6,[0xAA,0x55,0x17,0,0,0,0,0,0,0,0x17]),
-  sakuraPacket(0xBD,[0x19]),
-  sakuraPacket(0xA1,[0x60,0x00]),
-  sakuraPacket(0xA3,[0x00])
- );
- return sakuraJoinPackets(packets);
-}
+
 async function sakuraPrintOrderBLE(o){
  if(window.SakuraAndroid && window.SakuraAndroid.printPrinterData){
   try{
