@@ -44,6 +44,8 @@ public class MainActivity extends Activity {
     private BluetoothGatt printerGatt;
     private BluetoothGattCharacteristic printerWrite;
     private volatile boolean printerReady=false;
+    private volatile boolean printerConnecting=false;
+    private volatile byte[] pendingPrinterData=null;
     private final Object btLock=new Object();
     private final UUID printerServiceUuid=UUID.fromString("0000ae30-0000-1000-8000-00805f9b34fb");
     private final UUID printerWriteUuid=UUID.fromString("0000ae01-0000-1000-8000-00805f9b34fb");
@@ -147,7 +149,7 @@ public class MainActivity extends Activity {
                     String pairedName=paired.getName();
                     if(pairedName!=null && pairedName.toLowerCase(java.util.Locale.ROOT).startsWith("sc03h")){
                         printerStatus("تم العثور على الطابعة المقترنة "+pairedName+"، جاري الاتصال...",false);
-                        printerGatt=paired.connectGatt(MainActivity.this,false,gattCallback);
+                        printerConnecting=true; printerReady=false; printerGatt=paired.connectGatt(MainActivity.this,false,gattCallback);
                         return;
                     }
                 }
@@ -179,7 +181,7 @@ public class MainActivity extends Activity {
                     if((knownName || hasIprintService) && !found[0]){
                         found[0]=true; try{scanner.stopScan(this);}catch(Exception ignored){}
                         final String deviceName=(name==null || name.trim().isEmpty())?"iPrint-compatible printer":name;
-                        runOnUiThread(()->{ printerStatus("تم العثور على "+deviceName+"، جاري الاتصال...",false); printerGatt=device.connectGatt(MainActivity.this,false,gattCallback); });
+                        runOnUiThread(()->{ printerStatus("تم العثور على "+deviceName+"، جاري الاتصال...",false); printerConnecting=true; printerReady=false; printerGatt=device.connectGatt(MainActivity.this,false,gattCallback); });
                     }
                 }
                 @Override public void onScanFailed(int error){printerStatus("فشل البحث عن الطابعة ("+error+")",false);}
@@ -194,26 +196,46 @@ public class MainActivity extends Activity {
 
     private final BluetoothGattCallback gattCallback=new BluetoothGattCallback(){
         @Override public void onConnectionStateChange(BluetoothGatt gatt,int status,int newState){
-            if(status==BluetoothGatt.GATT_SUCCESS && newState==BluetoothProfile.STATE_CONNECTED){gatt.discoverServices();}
-            else if(newState==BluetoothProfile.STATE_DISCONNECTED){printerWrite=null;printerGatt=null;printerStatus("انقطع اتصال الطابعة",false);}
+            if(status==BluetoothGatt.GATT_SUCCESS && newState==BluetoothProfile.STATE_CONNECTED){printerStatus("تم الاتصال بالطابعة، جاري تجهيز الطباعة...",false);gatt.discoverServices();}
+            else if(newState==BluetoothProfile.STATE_DISCONNECTED){printerConnecting=false;printerReady=false;printerWrite=null;printerGatt=null;printerStatus("انقطع اتصال الطابعة (رمز "+status+")",false);}
         }
         @Override public void onServicesDiscovered(BluetoothGatt gatt,int status){
-            if(status!=BluetoothGatt.GATT_SUCCESS){printerStatus("تعذر قراءة خدمات الطابعة",false);return;}
+            if(status!=BluetoothGatt.GATT_SUCCESS){printerConnecting=false;printerStatus("تعذر قراءة خدمات الطابعة (رمز "+status+")",false);return;}
             android.bluetooth.BluetoothGattService service=gatt.getService(printerServiceUuid);
-            if(service==null){printerStatus("الطابعة لا تعرض خدمة الطباعة المتوافقة",false);return;}
+            if(service==null){printerConnecting=false;StringBuilder ids=new StringBuilder();for(android.bluetooth.BluetoothGattService item:gatt.getServices()){if(ids.length()>0)ids.append(", ");ids.append(item.getUuid().toString());}printerStatus("اتصلت الطابعة لكن خدمة AE30 غير موجودة. الخدمات: "+(ids.length()==0?"لا توجد":ids.toString()),false);return;}
             printerWrite=service.getCharacteristic(printerWriteUuid);
             BluetoothGattCharacteristic notify=service.getCharacteristic(printerNotifyUuid);
-            if(printerWrite==null){printerStatus("لم يتم العثور على قناة إرسال الطباعة",false);return;}
+            if(printerWrite==null){printerConnecting=false;printerStatus("خدمة AE30 موجودة لكن قناة AE01 غير موجودة",false);return;}
             if(notify!=null){
                 gatt.setCharacteristicNotification(notify,true);
                 BluetoothGattDescriptor d=notify.getDescriptor(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"));
                 if(d!=null){d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);gatt.writeDescriptor(d);}
             }
-            printerGatt=gatt;printerStatus("تم الاتصال بطابعة SC03h بنجاح",true);
+            printerGatt=gatt;printerConnecting=false;printerReady=true;printerStatus("تم الاتصال بالطابعة وتجهيزها للطباعة",true);byte[] queued=pendingPrinterData;pendingPrinterData=null;if(queued!=null)sendPrinterBytes(queued);
         }
         @Override public void onCharacteristicWrite(BluetoothGatt gatt,BluetoothGattCharacteristic characteristic,int status){synchronized(btLock){btLock.notifyAll();}}
     };
 
+    private void sendPrinterBytes(byte[] data) {
+        new Thread(() -> {
+            try {
+                if(!printerReady || printerGatt==null || printerWrite==null) throw new Exception("الاتصال بالطابعة غير جاهز");
+                for(int offset=0;offset<data.length;offset+=180){
+                    int end=Math.min(offset+180,data.length);
+                    byte[] chunk=java.util.Arrays.copyOfRange(data,offset,end);
+                    synchronized(btLock){
+                        boolean started;
+                        if(Build.VERSION.SDK_INT>=33) started=printerGatt.writeCharacteristic(printerWrite,chunk,BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)==BluetoothGatt.GATT_SUCCESS;
+                        else {printerWrite.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);printerWrite.setValue(chunk);started=printerGatt.writeCharacteristic(printerWrite);}
+                        if(!started) throw new Exception("تعذر إرسال جزء من الفاتورة");
+                        btLock.wait(3000);
+                    }
+                    Thread.sleep(25);
+                }
+                printerStatus("تم إرسال الفاتورة إلى الطابعة",true);
+            } catch(Exception e){printerStatus("فشلت الطباعة: "+e.getMessage(),printerReady);}
+        }).start();
+    }
     private class SakuraBridge {
 
         @JavascriptInterface public void connectPrinter() {
@@ -228,25 +250,13 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface public void printPrinterData(String base64) {
-            new Thread(() -> {
-                try {
-                    if(!printerReady || printerGatt==null || printerWrite==null) throw new Exception("اتصل بالطابعة أولاً");
-                    byte[] data=Base64.decode(base64,Base64.DEFAULT);
-                    for(int offset=0;offset<data.length;offset+=180){
-                        int end=Math.min(offset+180,data.length);
-                        byte[] chunk=java.util.Arrays.copyOfRange(data,offset,end);
-                        synchronized(btLock){
-                            if(Build.VERSION.SDK_INT>=33) printerGatt.writeCharacteristic(printerWrite,chunk,BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
-                            else {printerWrite.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);printerWrite.setValue(chunk);printerGatt.writeCharacteristic(printerWrite);}
-                            btLock.wait(2500);
-                        }
-                        Thread.sleep(15);
-                    }
-                    printerStatus("تم إرسال الفاتورة إلى الطابعة",true);
-                } catch(Exception e){printerStatus("فشلت الطباعة: "+e.getMessage(),false);}
-            }).start();
+            try {
+                byte[] data=Base64.decode(base64,Base64.DEFAULT);
+                if(printerReady && printerGatt!=null && printerWrite!=null){sendPrinterBytes(data);return;}
+                if(printerConnecting){pendingPrinterData=data;printerStatus("الطابعة تتصل الآن؛ سيتم إرسال الفاتورة تلقائيًا بعد اكتمال الاتصال",false);return;}
+                printerStatus("الطابعة غير متصلة. اضغط Connect SC03h وانتظر رسالة نجاح الاتصال قبل الطباعة.",false);
+            } catch(Exception e){printerStatus("تعذر تجهيز الفاتورة للطباعة: "+e.getMessage(),false);}
         }
-
         @JavascriptInterface public void shareInvoiceJpg(String base64, String caption, String fileName) {
             runOnUiThread(() -> {
                 try {
