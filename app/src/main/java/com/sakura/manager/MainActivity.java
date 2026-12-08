@@ -72,6 +72,7 @@ public class MainActivity extends Activity {
     private volatile byte[] pendingPrinterData=null;
     private final Object btLock=new Object();
     private final UUID printerServiceUuid=UUID.fromString("0000ae30-0000-1000-8000-00805f9b34fb");
+    private final UUID printerAdvertisedServiceUuid=UUID.fromString("0000af30-0000-1000-8000-00805f9b34fb");
     private final UUID printerWriteUuid=UUID.fromString("0000ae01-0000-1000-8000-00805f9b34fb");
     private final UUID printerNotifyUuid=UUID.fromString("0000ae02-0000-1000-8000-00805f9b34fb");
     private final List<BluetoothGattDescriptor> printerNotifyDescriptors=new ArrayList<>();
@@ -230,7 +231,7 @@ public class MainActivity extends Activity {
             // A bonded entry alone may be stale and is not proof that the printer is advertising/connectable.
             BluetoothLeScanner scanner=adapter.getBluetoothLeScanner();
             if(scanner==null){printerStatus("تعذر بدء البحث عن الطابعة",false);return;}
-            printerStatus("جاري البحث عن SC03h-1D17 أو طابعة iPrint متوافقة...",false);
+            printerStatus("جاري البحث عن SC03h عبر BLE (AE30 / AF30) أو الأجهزة المقترنة...",false);
             final boolean[] found={false};
             final ScanCallback callback=new ScanCallback(){
                 @Override public void onScanResult(int type, ScanResult result){
@@ -242,12 +243,12 @@ public class MainActivity extends Activity {
                     try{
                         if(result.getScanRecord()!=null && result.getScanRecord().getServiceUuids()!=null){
                             for(android.os.ParcelUuid u:result.getScanRecord().getServiceUuids()){
-                                if(printerServiceUuid.equals(u.getUuid())){hasIprintService=true;break;}
+                                if(printerServiceUuid.equals(u.getUuid()) || printerAdvertisedServiceUuid.equals(u.getUuid())){hasIprintService=true;break;}
                             }
                         }
                     }catch(Exception ignored){}
                     String normalized=name==null?"":name.toLowerCase(java.util.Locale.ROOT);
-                    boolean knownName=normalized.startsWith("sc03h") || normalized.startsWith("sc03h-") ||
+                    boolean knownName=normalized.contains("sc03h") || normalized.startsWith("sc03h-") ||
                         normalized.startsWith("iprint") || normalized.startsWith("cat") ||
                         normalized.startsWith("fc02") || normalized.startsWith("d1") ||
                         normalized.startsWith("gb01") || normalized.startsWith("gb02") ||
