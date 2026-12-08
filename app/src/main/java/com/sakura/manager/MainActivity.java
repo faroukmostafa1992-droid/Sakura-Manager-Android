@@ -141,9 +141,20 @@ public class MainActivity extends Activity {
             BluetoothManager manager=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);
             BluetoothAdapter adapter=manager==null?null:manager.getAdapter();
             if(adapter==null || !adapter.isEnabled()){printerStatus("فعّل Bluetooth من إعدادات الهاتف أولاً",false);return;}
+            // Try the exact paired printer first; Android may not advertise it during a fresh BLE scan.
+            try {
+                for(BluetoothDevice paired:adapter.getBondedDevices()){
+                    String pairedName=paired.getName();
+                    if(pairedName!=null && pairedName.toLowerCase(java.util.Locale.ROOT).startsWith("sc03h")){
+                        printerStatus("تم العثور على الطابعة المقترنة "+pairedName+"، جاري الاتصال...",false);
+                        printerGatt=paired.connectGatt(MainActivity.this,false,gattCallback);
+                        return;
+                    }
+                }
+            } catch(SecurityException ignored) {}
             BluetoothLeScanner scanner=adapter.getBluetoothLeScanner();
             if(scanner==null){printerStatus("تعذر بدء البحث عن الطابعة",false);return;}
-            printerStatus("جاري البحث عن طابعة SC03h...",false);
+            printerStatus("جاري البحث عن SC03h-1D17 أو طابعة iPrint متوافقة...",false);
             final boolean[] found={false};
             final ScanCallback callback=new ScanCallback(){
                 @Override public void onScanResult(int type, ScanResult result){
