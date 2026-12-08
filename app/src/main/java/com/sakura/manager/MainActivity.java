@@ -1,6 +1,23 @@
 package com.sakura.manager;
 
 import android.app.Activity;
+import android.Manifest;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothGatt;
+import android.bluetooth.BluetoothGattCallback;
+import android.bluetooth.BluetoothGattCharacteristic;
+import android.bluetooth.BluetoothGattDescriptor;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothProfile;
+import android.bluetooth.le.BluetoothLeScanner;
+import android.bluetooth.le.ScanCallback;
+import android.bluetooth.le.ScanResult;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import java.util.UUID;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.ClipData;
@@ -23,6 +40,14 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
     private static final int FILE_PICKER = 4102;
+    private static final int BT_PERMISSION = 4103;
+    private BluetoothGatt printerGatt;
+    private BluetoothGattCharacteristic printerWrite;
+    private volatile boolean printerReady=false;
+    private final Object btLock=new Object();
+    private final UUID printerServiceUuid=UUID.fromString("0000ae30-0000-1000-8000-00805f9b34fb");
+    private final UUID printerWriteUuid=UUID.fromString("0000ae01-0000-1000-8000-00805f9b34fb");
+    private final UUID printerNotifyUuid=UUID.fromString("0000ae02-0000-1000-8000-00805f9b34fb");
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -99,7 +124,102 @@ public class MainActivity extends Activity {
         }
     }
 
+
+    private void printerStatus(String message, boolean ready) {
+        printerReady=ready;
+        String js="window.onNativePrinterStatus && window.onNativePrinterStatus("+org.json.JSONObject.quote(message)+","+ready+");";
+        runOnUiThread(() -> { if(webView!=null) webView.evaluateJavascript(js,null); Toast.makeText(this,message,Toast.LENGTH_SHORT).show(); });
+    }
+
+    private boolean hasBluetoothPermissions() {
+        if (Build.VERSION.SDK_INT >= 31) return checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)==PackageManager.PERMISSION_GRANTED && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED;
+        return Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void startPrinterScan() {
+        try {
+            BluetoothManager manager=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);
+            BluetoothAdapter adapter=manager==null?null:manager.getAdapter();
+            if(adapter==null || !adapter.isEnabled()){printerStatus("فعّل Bluetooth من إعدادات الهاتف أولاً",false);return;}
+            BluetoothLeScanner scanner=adapter.getBluetoothLeScanner();
+            if(scanner==null){printerStatus("تعذر بدء البحث عن الطابعة",false);return;}
+            printerStatus("جاري البحث عن طابعة SC03h...",false);
+            final boolean[] found={false};
+            final ScanCallback callback=new ScanCallback(){
+                @Override public void onScanResult(int type, ScanResult result){
+                    BluetoothDevice device=result.getDevice();
+                    String name=null; try{name=device.getName();}catch(SecurityException ignored){}
+                    if(name!=null && name.toLowerCase().startsWith("sc03h") && !found[0]){
+                        found[0]=true; try{scanner.stopScan(this);}catch(Exception ignored){}
+                        final String deviceName=name;
+                        runOnUiThread(()->{ printerStatus("تم العثور على "+deviceName+"، جاري الاتصال...",false); printerGatt=device.connectGatt(MainActivity.this,false,gattCallback); });
+                    }
+                }
+                @Override public void onScanFailed(int error){printerStatus("فشل البحث عن الطابعة ("+error+")",false);}
+            };
+            scanner.startScan(callback);
+            new Handler(Looper.getMainLooper()).postDelayed(()->{
+                if(!found[0]){try{scanner.stopScan(callback);}catch(Exception ignored){} printerStatus("لم يتم العثور على SC03h. شغّل الطابعة وقرّبها من الهاتف.",false);}
+            },12000);
+        } catch(SecurityException e){printerStatus("اسمح للتطبيق بصلاحية Bluetooth ثم أعد المحاولة",false);}
+        catch(Exception e){printerStatus("تعذر البحث عن الطابعة: "+e.getMessage(),false);}
+    }
+
+    private final BluetoothGattCallback gattCallback=new BluetoothGattCallback(){
+        @Override public void onConnectionStateChange(BluetoothGatt gatt,int status,int newState){
+            if(status==BluetoothGatt.GATT_SUCCESS && newState==BluetoothProfile.STATE_CONNECTED){gatt.discoverServices();}
+            else if(newState==BluetoothProfile.STATE_DISCONNECTED){printerWrite=null;printerGatt=null;printerStatus("انقطع اتصال الطابعة",false);}
+        }
+        @Override public void onServicesDiscovered(BluetoothGatt gatt,int status){
+            if(status!=BluetoothGatt.GATT_SUCCESS){printerStatus("تعذر قراءة خدمات الطابعة",false);return;}
+            android.bluetooth.BluetoothGattService service=gatt.getService(printerServiceUuid);
+            if(service==null){printerStatus("الطابعة لا تعرض خدمة الطباعة المتوافقة",false);return;}
+            printerWrite=service.getCharacteristic(printerWriteUuid);
+            BluetoothGattCharacteristic notify=service.getCharacteristic(printerNotifyUuid);
+            if(printerWrite==null){printerStatus("لم يتم العثور على قناة إرسال الطباعة",false);return;}
+            if(notify!=null){
+                gatt.setCharacteristicNotification(notify,true);
+                BluetoothGattDescriptor d=notify.getDescriptor(UUID.fromString("00002902-0000-1000-8000-00805f9b34fb"));
+                if(d!=null){d.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);gatt.writeDescriptor(d);}
+            }
+            printerGatt=gatt;printerStatus("تم الاتصال بطابعة SC03h بنجاح",true);
+        }
+        @Override public void onCharacteristicWrite(BluetoothGatt gatt,BluetoothGattCharacteristic characteristic,int status){synchronized(btLock){btLock.notifyAll();}}
+    };
+
     private class SakuraBridge {
+
+        @JavascriptInterface public void connectPrinter() {
+            runOnUiThread(() -> {
+                if(!hasBluetoothPermissions()){
+                    if(Build.VERSION.SDK_INT>=31) requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},BT_PERMISSION);
+                    else if(Build.VERSION.SDK_INT>=23) requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION},BT_PERMISSION);
+                    return;
+                }
+                startPrinterScan();
+            });
+        }
+
+        @JavascriptInterface public void printPrinterData(String base64) {
+            new Thread(() -> {
+                try {
+                    if(!printerReady || printerGatt==null || printerWrite==null) throw new Exception("اتصل بالطابعة أولاً");
+                    byte[] data=Base64.decode(base64,Base64.DEFAULT);
+                    for(int offset=0;offset<data.length;offset+=180){
+                        int end=Math.min(offset+180,data.length);
+                        byte[] chunk=java.util.Arrays.copyOfRange(data,offset,end);
+                        synchronized(btLock){
+                            if(Build.VERSION.SDK_INT>=33) printerGatt.writeCharacteristic(printerWrite,chunk,BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
+                            else {printerWrite.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);printerWrite.setValue(chunk);printerGatt.writeCharacteristic(printerWrite);}
+                            btLock.wait(2500);
+                        }
+                        Thread.sleep(15);
+                    }
+                    printerStatus("تم إرسال الفاتورة إلى الطابعة",true);
+                } catch(Exception e){printerStatus("فشلت الطباعة: "+e.getMessage(),false);}
+            }).start();
+        }
+
         @JavascriptInterface public void shareInvoiceJpg(String base64, String caption, String fileName) {
             runOnUiThread(() -> {
                 try {
