@@ -1,4 +1,4 @@
-name: Build Sakura Manager APK # 1.0.20 add thermal report printing # 1.0.6 size filters
+name: Build Sakura Manager APK # 1.0.21 auto-connect printer on print # 1.0.6 size filters
 on:
   workflow_dispatch:
   push:
