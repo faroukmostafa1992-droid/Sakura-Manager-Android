@@ -13,6 +13,7 @@ import android.bluetooth.BluetoothProfile;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanResult;
+import android.bluetooth.le.ScanSettings;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
@@ -151,10 +152,7 @@ public class MainActivity extends Activity {
             printerDevice=device;
             printerRetryCount=mode;
             printerStatus("جاري إنشاء اتصال Bluetooth بالطابعة...",false);
-            if(Build.VERSION.SDK_INT>=23 && mode==0)
-                printerGatt=device.connectGatt(this,false,gattCallback,BluetoothDevice.TRANSPORT_LE);
-            else
-                printerGatt=device.connectGatt(this,false,gattCallback);
+            printerGatt=device.connectGatt(this,false,gattCallback,BluetoothDevice.TRANSPORT_LE);
         } catch(SecurityException e) {
             printerConnecting=false;
             printerStatus("صلاحية Bluetooth غير متاحة للتطبيق",false);
@@ -169,17 +167,8 @@ public class MainActivity extends Activity {
             BluetoothManager manager=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);
             BluetoothAdapter adapter=manager==null?null:manager.getAdapter();
             if(adapter==null || !adapter.isEnabled()){printerStatus("فعّل Bluetooth من إعدادات الهاتف أولاً",false);return;}
-            // Try the exact paired printer first; Android may not advertise it during a fresh BLE scan.
-            try {
-                for(BluetoothDevice paired:adapter.getBondedDevices()){
-                    String pairedName=paired.getName();
-                    if(pairedName!=null && pairedName.toLowerCase(java.util.Locale.ROOT).startsWith("sc03h")){
-                        printerStatus("تم العثور على الطابعة المقترنة "+pairedName+"، جاري الاتصال...",false);
-                        connectPrinterDevice(paired,0);
-                        return;
-                    }
-                }
-            } catch(SecurityException ignored) {}
+            // Always discover the printer's current BLE advertisement before connecting.
+            // A bonded entry alone may be stale and is not proof that the printer is advertising/connectable.
             BluetoothLeScanner scanner=adapter.getBluetoothLeScanner();
             if(scanner==null){printerStatus("تعذر بدء البحث عن الطابعة",false);return;}
             printerStatus("جاري البحث عن SC03h-1D17 أو طابعة iPrint متوافقة...",false);
@@ -207,12 +196,13 @@ public class MainActivity extends Activity {
                     if((knownName || hasIprintService) && !found[0]){
                         found[0]=true; try{scanner.stopScan(this);}catch(Exception ignored){}
                         final String deviceName=(name==null || name.trim().isEmpty())?"iPrint-compatible printer":name;
-                        runOnUiThread(()->{ printerStatus("تم العثور على "+deviceName+"، جاري الاتصال...",false); connectPrinterDevice(device,0); });
+                        runOnUiThread(()->{ printerStatus("تم العثور على "+deviceName+"، جاري الاتصال...",false); connectPrinterDevice(device,printerRetryCount); });
                     }
                 }
                 @Override public void onScanFailed(int error){printerStatus("فشل البحث عن الطابعة ("+error+")",false);}
             };
-            scanner.startScan(callback);
+            ScanSettings scanSettings=new ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
+            scanner.startScan(null,scanSettings,callback);
             new Handler(Looper.getMainLooper()).postDelayed(()->{
                 if(!found[0]){try{scanner.stopScan(callback);}catch(Exception ignored){} printerStatus("لم يتم العثور على طابعة iPrint متوافقة. شغّل الطابعة وتأكد من شحنها، ثم أعد المحاولة.",false);}
             },12000);
@@ -225,12 +215,13 @@ public class MainActivity extends Activity {
             if(status==BluetoothGatt.GATT_SUCCESS && newState==BluetoothProfile.STATE_CONNECTED){printerStatus("تم الاتصال بالطابعة، جاري تجهيز الطباعة...",false);gatt.discoverServices();}
             else if(newState==BluetoothProfile.STATE_DISCONNECTED){
                 printerReady=false; printerWrite=null;
-                if(status==133 && printerRetryCount==0 && printerDevice!=null){
-                    printerConnecting=true;
-                    printerStatus("تعذر الاتصال أول مرة (133)، جاري إعادة المحاولة...",false);
+                if((status==133 || status==147) && printerRetryCount==0){
+                    printerConnecting=false;
+                    printerRetryCount=1;
+                    printerStatus("انتهت محاولة الاتصال المباشر (رمز "+status+")، جاري البحث عن بث الطابعة BLE ثم إعادة الاتصال...",false);
                     try{gatt.close();}catch(Exception ignored){}
-                    printerGatt=null;
-                    new Handler(Looper.getMainLooper()).postDelayed(()->connectPrinterDevice(printerDevice,1),1200);
+                    printerGatt=null; printerDevice=null;
+                    new Handler(Looper.getMainLooper()).postDelayed(()->startPrinterScan(),900);
                 } else {
                     printerConnecting=false;
                     if(printerGatt==gatt) printerGatt=null;
