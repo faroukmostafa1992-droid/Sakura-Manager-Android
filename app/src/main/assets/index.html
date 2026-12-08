@@ -211,11 +211,11 @@ function sakuraReceiptImage(o){
  return ctx.getImageData(0,0,width,height);
 }
 function sakuraBitmapPackets(img){
- const data=img.data,packets=[];for(let y=0;y<img.height;y++){const row=new Uint8Array(48);for(let x=0;x<384;x++){const k=(y*384+x)*4,lum=.299*data[k]+.587*data[k+1]+.114*data[k+2];if(lum<160)row[x>>3]|=1<<(7-(x&7))}packets.push(sakuraPacket(0xA2,row))}return packets;
+ const data=img.data,packets=[];for(let y=0;y<img.height;y++){const row=new Uint8Array(48);for(let x=0;x<384;x++){const k=(y*384+x)*4,lum=.299*data[k]+.587*data[k+1]+.114*data[k+2];if(lum<160)row[x>>3]|=1<<(x&7)}packets.push(sakuraPacket(0xA2,row))}return packets;
 }
 async function sakuraPrintOrderBLE(o){
  if(window.SakuraAndroid && window.SakuraAndroid.printPrinterData){
-  try{const packets=[sakuraPacket(0xA3,[0x00]),sakuraPacket(0xA4,[0x33]),sakuraPacket(0xAF,[0x70,0x44]),sakuraPacket(0xBE,[0x00]),sakuraPacket(0xBD,[0x23]),...sakuraBitmapPackets(sakuraReceiptImage(o))];for(let i=0;i<50;i++)packets.push(sakuraPacket(0xBD,[0x23]));const bytes=sakuraJoinPackets(packets);let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+8192,bytes.length)));SakuraAndroid.printPrinterData(btoa(binary));return;}catch(e){sakuraPrinterToast('فشلت الطباعة: '+(e.message||'خطأ'));return;}
+  try{const packets=[sakuraPacket(0xA3,[0x00]),sakuraPacket(0xA4,[0x33]),sakuraPacket(0xAF,[0x88,0x13]),sakuraPacket(0xBE,[0x00]),sakuraPacket(0xBD,[0x0A]),...sakuraBitmapPackets(sakuraReceiptImage(o))];for(let i=0;i<50;i++)packets.push(sakuraPacket(0xBD,[0x23]));const bytes=sakuraJoinPackets(packets);let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+8192,bytes.length)));SakuraAndroid.printPrinterData(btoa(binary));return;}catch(e){sakuraPrinterToast('فشلت الطباعة: '+(e.message||'خطأ'));return;}
  }
  if(!sakuraPrinterConnected){const ok=await connectSakuraPrinter();if(!ok)return}
  try{
