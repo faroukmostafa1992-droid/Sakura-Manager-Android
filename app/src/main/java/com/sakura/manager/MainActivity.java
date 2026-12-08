@@ -184,6 +184,8 @@ public class MainActivity extends Activity {
             printerDevice=device;
             printerRetryCount=mode;
             printerConnecting=true; printerReady=false;
+            try{if(printerSocket!=null)printerSocket.close();}catch(Exception ignored){}
+            printerSocket=null;printerSocketOut=null;
             if(printerGatt!=null) closePrinterGatt(printerGatt);
             printerGatt=null; printerWrite=null;
             int bondState=device.getBondState();
@@ -313,6 +315,10 @@ public class MainActivity extends Activity {
         @Override public void onConnectionStateChange(BluetoothGatt gatt,int status,int newState){
             if(status==BluetoothGatt.GATT_SUCCESS && newState==BluetoothProfile.STATE_CONNECTED){printerStatus("تم الاتصال بالطابعة، جاري تجهيز الطباعة...",false);gatt.discoverServices();}
             else if(newState==BluetoothProfile.STATE_DISCONNECTED){
+                if(printerSocket!=null && printerSocket.isConnected()){
+                    try{gatt.close();}catch(Exception ignored){}
+                    return;
+                }
                 printerReady=false; printerWrite=null;
                 if((status==133 || status==147) && printerRetryCount==0){
                     printerConnecting=false;
@@ -365,7 +371,13 @@ public class MainActivity extends Activity {
                 startClassicPrinterConnection();
                 return;
             }
-            if(printerNotifyDescriptors.isEmpty()){printerConnecting=false;printerStatus("تم العثور على منفذ الطباعة لكن الطابعة لا تعرض قناة إشعارات BLE المطلوبة",false);return;}
+            if(printerNotifyDescriptors.isEmpty()){
+                printerStatus("BLE لا يعرض قناة إشعارات مناسبة؛ جاري تجربة منفذ Bluetooth Classic SPP...",false);
+                try{gatt.disconnect();gatt.close();}catch(Exception ignored){}
+                if(printerGatt==gatt)printerGatt=null;
+                startClassicPrinterConnection();
+                return;
+            }
             printerWrite=selectedWrite;
             printerGatt=gatt;
             printerNotifyIndex=0;
