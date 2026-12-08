@@ -1,4 +1,4 @@
-name: Build Sakura Manager APK # 1.0.23 startup diagnostics # 1.0.6 size filters
+name: Build Sakura Manager APK # 1.0.24 startup syntax fix # 1.0.6 size filters
 on:
   workflow_dispatch:
   push:
