@@ -42,6 +42,8 @@ public class MainActivity extends Activity {
     private static final int FILE_PICKER = 4102;
     private static final int BT_PERMISSION = 4103;
     private BluetoothGatt printerGatt;
+    private BluetoothDevice printerDevice;
+    private int printerRetryCount=0;
     private BluetoothGattCharacteristic printerWrite;
     private volatile boolean printerReady=false;
     private volatile boolean printerConnecting=false;
@@ -138,6 +140,30 @@ public class MainActivity extends Activity {
         return Build.VERSION.SDK_INT < 23 || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;
     }
 
+    private void closePrinterGatt(BluetoothGatt gatt) {
+        if(gatt!=null){try{gatt.disconnect();}catch(Exception ignored){}try{gatt.close();}catch(Exception ignored){}}
+    }
+
+    private void connectPrinterDevice(BluetoothDevice device,int mode) {
+        try {
+            if(printerGatt!=null) closePrinterGatt(printerGatt);
+            printerGatt=null; printerWrite=null; printerReady=false; printerConnecting=true;
+            printerDevice=device;
+            printerRetryCount=mode;
+            printerStatus("جاري إنشاء اتصال Bluetooth بالطابعة...",false);
+            if(Build.VERSION.SDK_INT>=23 && mode==0)
+                printerGatt=device.connectGatt(this,false,gattCallback,BluetoothDevice.TRANSPORT_LE);
+            else
+                printerGatt=device.connectGatt(this,false,gattCallback);
+        } catch(SecurityException e) {
+            printerConnecting=false;
+            printerStatus("صلاحية Bluetooth غير متاحة للتطبيق",false);
+        } catch(Exception e) {
+            printerConnecting=false;
+            printerStatus("تعذر بدء الاتصال بالطابعة: "+e.getMessage(),false);
+        }
+    }
+
     private void startPrinterScan() {
         try {
             BluetoothManager manager=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);
@@ -149,7 +175,7 @@ public class MainActivity extends Activity {
                     String pairedName=paired.getName();
                     if(pairedName!=null && pairedName.toLowerCase(java.util.Locale.ROOT).startsWith("sc03h")){
                         printerStatus("تم العثور على الطابعة المقترنة "+pairedName+"، جاري الاتصال...",false);
-                        printerConnecting=true; printerReady=false; printerGatt=paired.connectGatt(MainActivity.this,false,gattCallback);
+                        connectPrinterDevice(paired,0);
                         return;
                     }
                 }
@@ -181,7 +207,7 @@ public class MainActivity extends Activity {
                     if((knownName || hasIprintService) && !found[0]){
                         found[0]=true; try{scanner.stopScan(this);}catch(Exception ignored){}
                         final String deviceName=(name==null || name.trim().isEmpty())?"iPrint-compatible printer":name;
-                        runOnUiThread(()->{ printerStatus("تم العثور على "+deviceName+"، جاري الاتصال...",false); printerConnecting=true; printerReady=false; printerGatt=device.connectGatt(MainActivity.this,false,gattCallback); });
+                        runOnUiThread(()->{ printerStatus("تم العثور على "+deviceName+"، جاري الاتصال...",false); connectPrinterDevice(device,0); });
                     }
                 }
                 @Override public void onScanFailed(int error){printerStatus("فشل البحث عن الطابعة ("+error+")",false);}
@@ -197,7 +223,21 @@ public class MainActivity extends Activity {
     private final BluetoothGattCallback gattCallback=new BluetoothGattCallback(){
         @Override public void onConnectionStateChange(BluetoothGatt gatt,int status,int newState){
             if(status==BluetoothGatt.GATT_SUCCESS && newState==BluetoothProfile.STATE_CONNECTED){printerStatus("تم الاتصال بالطابعة، جاري تجهيز الطباعة...",false);gatt.discoverServices();}
-            else if(newState==BluetoothProfile.STATE_DISCONNECTED){printerConnecting=false;printerReady=false;printerWrite=null;printerGatt=null;printerStatus("انقطع اتصال الطابعة (رمز "+status+")",false);}
+            else if(newState==BluetoothProfile.STATE_DISCONNECTED){
+                printerReady=false; printerWrite=null;
+                if(status==133 && printerRetryCount==0 && printerDevice!=null){
+                    printerConnecting=true;
+                    printerStatus("تعذر الاتصال أول مرة (133)، جاري إعادة المحاولة...",false);
+                    try{gatt.close();}catch(Exception ignored){}
+                    printerGatt=null;
+                    new Handler(Looper.getMainLooper()).postDelayed(()->connectPrinterDevice(printerDevice,1),1200);
+                } else {
+                    printerConnecting=false;
+                    if(printerGatt==gatt) printerGatt=null;
+                    printerStatus("فشل اتصال Bluetooth بالطابعة (رمز "+status+"). أعد تشغيل الطابعة وأعد المحاولة.",false);
+                    try{gatt.close();}catch(Exception ignored){}
+                }
+            }
         }
         @Override public void onServicesDiscovered(BluetoothGatt gatt,int status){
             if(status!=BluetoothGatt.GATT_SUCCESS){printerConnecting=false;printerStatus("تعذر قراءة خدمات الطابعة (رمز "+status+")",false);return;}
