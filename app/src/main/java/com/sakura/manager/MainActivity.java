@@ -10,6 +10,7 @@ import android.bluetooth.BluetoothGattCharacteristic;
 import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
+import android.bluetooth.BluetoothSocket;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanResult;
@@ -48,6 +49,9 @@ public class MainActivity extends Activity {
     private static final int FILE_PICKER = 4102;
     private static final int BT_PERMISSION = 4103;
     private BluetoothGatt printerGatt;
+    private BluetoothSocket printerSocket;
+    private OutputStream printerSocketOut;
+    private final UUID printerSppUuid=UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
     private BluetoothDevice printerDevice;
     private int printerRetryCount=0;
     private static final String TARGET_PRINTER_MAC="17:1D:FD:71:AA:AA";
@@ -345,8 +349,7 @@ public class MainActivity extends Activity {
                 }
             }
             if(selectedWrite==null){
-                printerConnecting=false;
-                StringBuilder diag=new StringBuilder("لا يوجد منفذ كتابة. الخدمات المكتشفة: ");
+                StringBuilder diag=new StringBuilder("BLE لا يعرض منفذ كتابة؛ الخدمات: ");
                 for(android.bluetooth.BluetoothGattService svc:gatt.getServices()){
                     diag.append(svc.getUuid().toString()).append(" [");
                     for(BluetoothGattCharacteristic ch:svc.getCharacteristics()){
@@ -355,8 +358,12 @@ public class MainActivity extends Activity {
                     diag.append("] ");
                 }
                 String details=diag.toString();
-                if(details.length()>850) details=details.substring(0,850);
-                printerStatus(details,false);return;
+                if(details.length()>420) details=details.substring(0,420);
+                printerStatus(details+" — جاري التحويل إلى Bluetooth Classic SPP...",false);
+                try{gatt.disconnect();gatt.close();}catch(Exception ignored){}
+                if(printerGatt==gatt)printerGatt=null;
+                startClassicPrinterConnection();
+                return;
             }
             if(printerNotifyDescriptors.isEmpty()){printerConnecting=false;printerStatus("تم العثور على منفذ الطباعة لكن الطابعة لا تعرض قناة إشعارات BLE المطلوبة",false);return;}
             printerWrite=selectedWrite;
@@ -398,21 +405,71 @@ public class MainActivity extends Activity {
         @Override public void onCharacteristicWrite(BluetoothGatt gatt,BluetoothGattCharacteristic characteristic,int status){synchronized(btLock){btLock.notifyAll();}}
     };
 
+    private void startClassicPrinterConnection(){
+        printerConnecting=true;printerReady=false;
+        new Thread(()->{
+            BluetoothSocket socket=null;
+            try{
+                BluetoothManager manager=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);
+                BluetoothAdapter adapter=manager==null?null:manager.getAdapter();
+                if(adapter==null || !adapter.isEnabled())throw new Exception("Bluetooth غير مفعل");
+                BluetoothDevice target=null;
+                for(BluetoothDevice bonded:adapter.getBondedDevices()){
+                    if(TARGET_PRINTER_MAC.equalsIgnoreCase(bonded.getAddress())){target=bonded;break;}
+                }
+                if(target==null)throw new Exception("لم أجد SC03h-1D17 ضمن الأجهزة المقترنة. اعمل Pair من إعدادات الهاتف أولاً.");
+                printerDevice=target;
+                adapter.cancelDiscovery();
+                printerStatus("جاري فتح منفذ Bluetooth Classic SPP للطابعة "+TARGET_PRINTER_NAME+"...",false);
+                try{
+                    socket=target.createRfcommSocketToServiceRecord(printerSppUuid);
+                    socket.connect();
+                }catch(Exception secureError){
+                    try{if(socket!=null)socket.close();}catch(Exception ignored){}
+                    socket=target.createInsecureRfcommSocketToServiceRecord(printerSppUuid);
+                    socket.connect();
+                }
+                printerSocket=socket;
+                printerSocketOut=socket.getOutputStream();
+                printerGatt=null;printerWrite=null;
+                printerConnecting=false;printerReady=true;
+                printerStatus("تم الاتصال بالطابعة عبر Bluetooth Classic SPP — منفذ الكتابة جاهز",true);
+                byte[] queued=pendingPrinterData;pendingPrinterData=null;
+                if(queued!=null)sendPrinterBytes(queued);
+            }catch(Exception e){
+                try{if(socket!=null)socket.close();}catch(Exception ignored){}
+                printerSocket=null;printerSocketOut=null;printerConnecting=false;printerReady=false;
+                printerStatus("فشل فتح منفذ SPP للطابعة: "+e.getMessage(),false);
+            }
+        },"Sakura-Printer-SPP").start();
+    }
+
     private void sendPrinterBytes(byte[] data) {
         new Thread(() -> {
             try {
-                if(!printerReady || printerGatt==null || printerWrite==null) throw new Exception("الاتصال بالطابعة غير جاهز");
+                if(!printerReady) throw new Exception("الاتصال بالطابعة غير جاهز");
+                if(printerSocket!=null && printerSocket.isConnected() && printerSocketOut!=null){
+                    for(int offset=0;offset<data.length;offset+=180){
+                        int end=Math.min(offset+180,data.length);
+                        byte[] chunk=java.util.Arrays.copyOfRange(data,offset,end);
+                        printerSocketOut.write(chunk);printerSocketOut.flush();
+                        Thread.sleep(4);
+                    }
+                    printerStatus("تم إرسال الفاتورة عبر Bluetooth Classic إلى الطابعة",true);
+                    return;
+                }
+                if(printerGatt==null || printerWrite==null) throw new Exception("لا يوجد اتصال BLE أو منفذ SPP جاهز");
                 for(int offset=0;offset<data.length;offset+=180){
                     int end=Math.min(offset+180,data.length);
                     byte[] chunk=java.util.Arrays.copyOfRange(data,offset,end);
                     synchronized(btLock){
                         boolean started;
-                        if(Build.VERSION.SDK_INT>=33) started=printerGatt.writeCharacteristic(printerWrite,chunk,BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)==BluetoothGatt.GATT_SUCCESS;
-                        else {printerWrite.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);printerWrite.setValue(chunk);started=printerGatt.writeCharacteristic(printerWrite);}
+                        if(Build.VERSION.SDK_INT>=33) started=printerGatt.writeCharacteristic(printerWrite,chunk,BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE)==BluetoothGatt.GATT_SUCCESS;
+                        else {printerWrite.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE);printerWrite.setValue(chunk);started=printerGatt.writeCharacteristic(printerWrite);}
                         if(!started) throw new Exception("تعذر إرسال جزء من الفاتورة");
                         btLock.wait(3000);
                     }
-                    Thread.sleep(25);
+                    Thread.sleep(10);
                 }
                 printerStatus("تم إرسال الفاتورة إلى الطابعة",true);
             } catch(Exception e){printerStatus("فشلت الطباعة: "+e.getMessage(),printerReady);}
