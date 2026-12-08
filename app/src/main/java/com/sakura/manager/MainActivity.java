@@ -148,10 +148,26 @@ public class MainActivity extends Activity {
             final ScanCallback callback=new ScanCallback(){
                 @Override public void onScanResult(int type, ScanResult result){
                     BluetoothDevice device=result.getDevice();
-                    String name=null; try{name=device.getName();}catch(SecurityException ignored){}
-                    if(name!=null && name.toLowerCase().startsWith("sc03h") && !found[0]){
+                    String name=null;
+                    try{name=result.getScanRecord()!=null?result.getScanRecord().getDeviceName():null;}catch(Exception ignored){}
+                    try{if(name==null || name.trim().isEmpty())name=device.getName();}catch(SecurityException ignored){}
+                    boolean hasIprintService=false;
+                    try{
+                        if(result.getScanRecord()!=null && result.getScanRecord().getServiceUuids()!=null){
+                            for(android.os.ParcelUuid u:result.getScanRecord().getServiceUuids()){
+                                if(printerServiceUuid.equals(u.getUuid())){hasIprintService=true;break;}
+                            }
+                        }
+                    }catch(Exception ignored){}
+                    String normalized=name==null?"":name.toLowerCase(java.util.Locale.ROOT);
+                    boolean knownName=normalized.startsWith("sc03h") || normalized.startsWith("sc03h-") ||
+                        normalized.startsWith("iprint") || normalized.startsWith("cat") ||
+                        normalized.startsWith("fc02") || normalized.startsWith("d1") ||
+                        normalized.startsWith("gb01") || normalized.startsWith("gb02") ||
+                        normalized.startsWith("walkprint") || normalized.startsWith("funprint");
+                    if((knownName || hasIprintService) && !found[0]){
                         found[0]=true; try{scanner.stopScan(this);}catch(Exception ignored){}
-                        final String deviceName=name;
+                        final String deviceName=(name==null || name.trim().isEmpty())?"iPrint-compatible printer":name;
                         runOnUiThread(()->{ printerStatus("تم العثور على "+deviceName+"، جاري الاتصال...",false); printerGatt=device.connectGatt(MainActivity.this,false,gattCallback); });
                     }
                 }
@@ -159,7 +175,7 @@ public class MainActivity extends Activity {
             };
             scanner.startScan(callback);
             new Handler(Looper.getMainLooper()).postDelayed(()->{
-                if(!found[0]){try{scanner.stopScan(callback);}catch(Exception ignored){} printerStatus("لم يتم العثور على SC03h. شغّل الطابعة وقرّبها من الهاتف.",false);}
+                if(!found[0]){try{scanner.stopScan(callback);}catch(Exception ignored){} printerStatus("لم يتم العثور على طابعة iPrint متوافقة. شغّل الطابعة وتأكد من شحنها، ثم أعد المحاولة.",false);}
             },12000);
         } catch(SecurityException e){printerStatus("اسمح للتطبيق بصلاحية Bluetooth ثم أعد المحاولة",false);}
         catch(Exception e){printerStatus("تعذر البحث عن الطابعة: "+e.getMessage(),false);}
