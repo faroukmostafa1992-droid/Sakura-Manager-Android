@@ -137,7 +137,7 @@ async function sendOriginalImages(psid: string, products: Product[], routines: R
   }
 }
 
-async function persistMessage(supabase: ReturnType<typeof createClient>, ownerId: string, psid: string, direction: "inbound" | "outbound", body: string, metaId?: string) {
+async function persistMessage(supabase: any, ownerId: string, psid: string, direction: "inbound" | "outbound", body: string, metaId?: string) {
   if (metaId) {
     const { data: prior, error: duplicateCheckError } = await supabase.from("messenger_messages")
       .select("id").eq("platform_message_id", metaId).maybeSingle();
