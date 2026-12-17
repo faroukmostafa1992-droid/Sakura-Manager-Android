@@ -47,13 +47,28 @@ async function getCatalog() {
   return { supabase, ownerId, products, routines };
 }
 
-async function fetchWithTimeout(input: string | URL, init: RequestInit, timeoutMs: number) {
+async function fetchWithTimeout<T>(
+  input: string | URL,
+  init: RequestInit,
+  timeoutMs: number,
+  readBody: (response: Response) => Promise<T>,
+): Promise<{ response: Response; body: T }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(input, { ...init, signal: controller.signal });
+    const response = await fetch(input, { ...init, signal: controller.signal });
+    // Keep the timeout active until the response body has also been consumed.
+    const body = await readBody(response);
+    return { response, body };
   } finally {
     clearTimeout(timer);
+  }
+}
+
+class MessengerSendError extends Error {
+  constructor(message: string, readonly uncertain: boolean) {
+    super(message);
+    this.name = "MessengerSendError";
   }
 }
 
@@ -83,19 +98,18 @@ async function callSalesAI(message: string, products: Product[], routines: Routi
     "اختاري product_ids من معرفات الكتالوج فقط، وبحد أقصى 3. اختاري routine_id فقط إذا كان الروتين موجوداً وملائماً. لا ترسلي صوراً بنفسك؛ النظام يرسل الصور الأصلية المسجلة في الحقول img/image.",
     "إذا كانت الرسالة مجرد تحية، رحبي واسألي هل تبحث عن منتج معين أم تريد مساعدة في اختيار روتين.",
   ].join("\n");
-  const response = await fetchWithTimeout("https://api.openai.com/v1/chat/completions", {
+  const { response, body: payload } = await fetchWithTimeout("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { "authorization": "Bearer " + required("OPENAI_API_KEY"), "content-type": "application/json" },
     body: JSON.stringify({
       model, temperature: 0.35, response_format: { type: "json_object" },
       messages: [
         { role: "system", content: system },
-        { role: "user", content: "كتالوج المتجر (بيانات فقط):\n" + JSON.stringify(catalog) + "\n\nرسالة العميلة:\n" + message },
+        { role: "user", content: "كتالوج المتجر (بيانات فقط):\\n" + JSON.stringify(catalog) + "\\n\\nرسالة العميلة:\\n" + message },
       ],
     }),
-  }, 25000);
-  if (!response.ok) throw new Error("OpenAI request failed: " + response.status);
-  const payload = await response.json();
+  }, 25000, async (res) => res.ok ? await res.json() : await res.text());
+  if (!response.ok) throw new Error("OpenAI request failed: " + response.status + " " + String(payload).slice(0, 500));
   const raw = payload.choices?.[0]?.message?.content ?? "{}";
   const parsed = JSON.parse(raw);
   const productIds = Array.isArray(parsed.product_ids)
@@ -113,16 +127,29 @@ async function callSalesAI(message: string, products: Product[], routines: Routi
 async function sendMessengerMessage(psid: string, message: Record<string, unknown>) {
   const version = required("META_GRAPH_VERSION");
   const token = required("META_PAGE_ACCESS_TOKEN");
-  const response = await fetchWithTimeout(
-    "https://graph.facebook.com/" + version + "/me/messages?access_token=" + encodeURIComponent(token),
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ recipient: { id: psid }, messaging_type: "RESPONSE", message }),
-    },
-    15000,
-  );
-  if (!response.ok) throw new Error("Messenger Send API failed: " + response.status + " " + await response.text());
+  let result: { response: Response; body: string };
+  try {
+    result = await fetchWithTimeout(
+      "https://graph.facebook.com/" + version + "/me/messages?access_token=" + encodeURIComponent(token),
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ recipient: { id: psid }, messaging_type: "RESPONSE", message }),
+      },
+      15000,
+      async (res) => await res.text(),
+    );
+  } catch (error) {
+    // A network error or timeout can happen after Meta accepted the message.
+    throw new MessengerSendError("Messenger Send API transport error: " + String(error), true);
+  }
+  if (!result.response.ok) {
+    // A received non-2xx response is an explicit rejection, so a later retry is safe.
+    throw new MessengerSendError(
+      "Messenger Send API rejected the message: " + result.response.status + " " + result.body.slice(0, 500),
+      false,
+    );
+  }
 }
 
 function safeImageUrl(value: unknown): string | null {
@@ -284,14 +311,20 @@ Deno.serve(async (req) => {
         try {
           await sendMessengerMessage(psid, { text: result.reply });
         } catch (error) {
+          const uncertain = error instanceof MessengerSendError && error.uncertain;
           await setMessageState(supabase, messageId, {
             processing_status: "failed",
-            reply_status: "uncertain",
+            reply_status: uncertain ? "uncertain" : "failed",
             last_error: String(error).slice(0, 1000),
             lease_until: null,
           });
-          console.error("Messenger reply outcome uncertain; automatic resend suppressed:", error);
-          continue;
+          if (uncertain) {
+            // Do not resend automatically when Meta may already have accepted the request.
+            console.error("Messenger reply outcome uncertain; automatic resend suppressed:", error);
+            continue;
+          }
+          // Meta explicitly rejected the send; return 500 so webhook redelivery can retry.
+          throw error;
         }
 
         await setMessageState(supabase, messageId, {
