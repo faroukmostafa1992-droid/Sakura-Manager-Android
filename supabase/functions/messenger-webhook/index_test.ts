@@ -84,3 +84,40 @@ Deno.test("routines linked to unavailable products are not recommended", () => {
   const result = getAvailableRoutines(routines, available);
   assert(result.map((routine) => routine.id).join(",") === "valid", "routine with unavailable product was retained");
 });
+
+
+Deno.test("malformed AI output cannot select products or routines", () => {
+  const products = [{ id: "p1", name: "Available", stock: 2 }];
+  const routines = [{ id: "r1", name: "Routine", active: true }];
+  const cases: unknown[] = [
+    null,
+    undefined,
+    "not-json-object",
+    [],
+    { reply: 42, product_ids: ["p1"], routine_id: 7 },
+    { reply: "   ", product_ids: [null, 7, {}, "unknown"], routine_id: "unknown" },
+  ];
+
+  for (const candidate of cases) {
+    const result = sanitizeAISelection(candidate, products, routines);
+    assert(typeof result.reply === "string" && result.reply.length > 0, "malformed reply did not receive a safe fallback");
+    assert(result.productIds.length === 0, "malformed AI output selected a product");
+    assert(result.routineId === null, "malformed AI output selected a routine");
+  }
+});
+
+Deno.test("AI selection keeps only unique string IDs from the currently available catalog", () => {
+  const products = [
+    { id: "available", name: "Available", stock: 1 },
+    { id: "empty", name: "Empty", stock: 0 },
+  ];
+  const routines = [{ id: "routine-live", name: "Live", active: true }];
+  const result = sanitizeAISelection({
+    reply: "اختيار مناسب 🌸",
+    product_ids: ["available", 123, null, "empty", "available", "unknown"],
+    routine_id: "routine-live",
+  }, getAvailableProducts(products), getActiveRoutines(routines));
+
+  assert(result.productIds.join(",") === "available", "non-string, unavailable, or duplicate IDs were retained");
+  assert(result.routineId === "routine-live", "valid active routine was rejected");
+});
