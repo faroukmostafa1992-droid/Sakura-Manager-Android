@@ -188,8 +188,9 @@ export function sanitizeAISelection(parsed: unknown, products: Product[], routin
     ? value.routine_id
     : null;
   return {
+    // Keep replies comfortably below Messenger's text-size limit.
     reply: typeof value.reply === "string" && value.reply.trim()
-      ? value.reply.trim()
+      ? Array.from(value.reply.trim()).slice(0, 1800).join("")
       : "ممكن أعرف نوع بشرتك وإيه أكتر حاجة حابة تهتمي بيها؟ 🌸",
     productIds,
     routineId,
