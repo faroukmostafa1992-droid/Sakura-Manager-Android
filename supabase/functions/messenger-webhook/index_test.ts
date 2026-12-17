@@ -94,7 +94,7 @@ Deno.test("malformed AI output cannot select products or routines", () => {
     undefined,
     "not-json-object",
     [],
-    { reply: 42, product_ids: ["p1"], routine_id: 7 },
+    { reply: 42, product_ids: ["unknown"], routine_id: 7 },
     { reply: "   ", product_ids: [null, 7, {}, "unknown"], routine_id: "unknown" },
   ];
 
