@@ -121,3 +121,28 @@ Deno.test("AI selection keeps only unique string IDs from the currently availabl
   assert(result.productIds.join(",") === "available", "non-string, unavailable, or duplicate IDs were retained");
   assert(result.routineId === "routine-live", "valid active routine was rejected");
 });
+
+
+Deno.test("malformed stock and routine links are treated as unavailable", () => {
+  const malformedProducts = [
+    { id: "boolean-stock", name: "Boolean", stock: true },
+    { id: "string-stock", name: "String", stock: "5" },
+    { id: "nan-stock", name: "NaN", stock: Number.NaN },
+    { id: "infinite-stock", name: "Infinite", stock: Number.POSITIVE_INFINITY },
+    { id: "valid-stock", name: "Valid", stock: 2 },
+  ] as unknown as Parameters<typeof getAvailableProducts>[0];
+  const available = getAvailableProducts(malformedProducts);
+  assert(available.map((product) => product.id).join(",") === "valid-stock", "malformed stock was treated as available");
+
+  const routines = [
+    { id: "no-links", name: "No links" },
+    { id: "valid-link", name: "Valid link", productIds: ["valid-stock"] },
+    { id: "string-links", name: "String links", productIds: "valid-stock" as unknown as string[] },
+    { id: "invalid-id", name: "Invalid ID", productIds: [7] as unknown as string[] },
+  ];
+  const safeRoutines = getAvailableRoutines(
+    routines as unknown as Parameters<typeof getAvailableRoutines>[0],
+    available,
+  );
+  assert(safeRoutines.map((routine) => routine.id).join(",") === "no-links,valid-link", "malformed routine links were accepted");
+});
