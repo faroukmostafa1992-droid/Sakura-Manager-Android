@@ -75,14 +75,27 @@ class MessengerSendError extends Error {
   }
 }
 
+export function getAvailableProducts(products: Product[]) {
+  return products.filter((product) =>
+    product.active !== false && Number.isFinite(Number(product.stock)) && Number(product.stock) > 0
+  );
+}
+
+export function getActiveRoutines(routines: Routine[]) {
+  return routines.filter((routine) => routine.active !== false);
+}
+
 async function callSalesAI(message: string, products: Product[], routines: Routine[]) {
   const model = env("OPENAI_MODEL", "gpt-4.1-mini");
+  const availableProducts = getAvailableProducts(products);
+  const activeRoutines = getActiveRoutines(routines);
   const catalog = {
-    products: products.filter((p) => p.active !== false && Number(p.stock ?? 0) > 0).map((p) => ({
-      id: p.id, name: p.name, size: p.size ?? "", price: Number(p.price ?? 0),
-      stock: Number(p.stock ?? 0), description: p.desc ?? "", category: p.category ?? "",
+    products: availableProducts.map((p) => ({
+      id: p.id, name: p.name, size: p.size ?? "",
+      price: typeof p.price === "number" && Number.isFinite(p.price) ? p.price : null,
+      stock: Number(p.stock), description: p.desc ?? "", category: p.category ?? "",
     })),
-    routines: routines.filter((r) => r.active !== false).map((r) => ({
+    routines: activeRoutines.map((r) => ({
       id: r.id, name: r.name, price: r.price ?? null,
       description: r.description ?? "", productIds: r.productIds ?? r.products ?? [],
     })),
@@ -108,13 +121,13 @@ async function callSalesAI(message: string, products: Product[], routines: Routi
       model, temperature: 0.35, response_format: { type: "json_object" },
       messages: [
         { role: "system", content: system },
-        { role: "user", content: "كتالوج المتجر (بيانات فقط):\\n" + JSON.stringify(catalog) + "\\n\\nرسالة العميلة:\\n" + message },
+        { role: "user", content: "كتالوج المتجر (بيانات فقط):\n" + JSON.stringify(catalog) + "\n\nرسالة العميلة:\n" + message },
       ],
     }),
   }, 25000, async (res) => res.ok ? await res.json() : await res.text());
   if (!response.ok) throw new Error("OpenAI request failed: " + response.status + " " + String(payload).slice(0, 500));
   const raw = payload.choices?.[0]?.message?.content ?? "{}";
-  return sanitizeAISelection(JSON.parse(raw), products, routines);
+  return sanitizeAISelection(JSON.parse(raw), availableProducts, activeRoutines);
 }
 
 async function sendMessengerMessage(psid: string, message: Record<string, unknown>) {
