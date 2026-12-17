@@ -159,6 +159,13 @@ async function getOrCreateConversation(supabase: any, ownerId: string, psid: str
   return data as { id: string; status: "bot" | "human" | "closed" };
 }
 
+async function getConversationStatus(supabase: any, conversationId: string) {
+  const { data, error } = await supabase.from("messenger_conversations")
+    .select("status").eq("id", conversationId).single();
+  if (error) throw error;
+  return data.status as "bot" | "human" | "closed";
+}
+
 async function saveInboundMessage(supabase: any, conversationId: string, body: string, metaId: string) {
   const { data, error } = await supabase.from("messenger_messages")
     .insert({
@@ -254,6 +261,18 @@ Deno.serve(async (req) => {
             lease_until: null,
           });
           throw error;
+        }
+
+        // Re-check after AI generation so a staff handoff made while the model was responding wins.
+        const latestStatus = await getConversationStatus(supabase, conversation.id);
+        if (latestStatus !== "bot") {
+          await setMessageState(supabase, messageId, {
+            processing_status: "failed",
+            reply_status: "pending",
+            last_error: "Automatic reply paused because conversation is in " + latestStatus + " mode.",
+            lease_until: null,
+          });
+          continue;
         }
 
         // Mark the external send as in-flight before calling Meta. If the request times out,
