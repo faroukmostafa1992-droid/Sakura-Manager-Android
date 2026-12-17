@@ -6,6 +6,7 @@ on:
       - feat/sakura-ai-sales-agent-mvp
     paths:
       - "supabase/functions/messenger-webhook/**"
+      - "app/src/main/assets/**"
       - ".github/workflows/check-sales-agent.yml"
   pull_request:
     paths:
@@ -22,3 +23,16 @@ jobs:
           deno-version: v2.x
       - name: Type-check Messenger webhook
         run: deno check supabase/functions/messenger-webhook/index.ts
+      - name: Check Sakura Manager WebView JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("app/src/main/assets/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\\b[^>]*>(.*?)</script\\s*>", html, flags=re.S | re.I)
+          inline = [script for script in scripts if script.strip()]
+          if not inline:
+              raise SystemExit("No inline application script found")
+          Path("/tmp/sakura-manager-inline.js").write_text("\\n;\\n".join(inline), encoding="utf-8")
+          PY
+          node --check /tmp/sakura-manager-inline.js
