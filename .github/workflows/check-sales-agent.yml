@@ -26,6 +26,8 @@ jobs:
           deno-version: v2.x
       - name: Type-check Messenger webhook
         run: deno check supabase/functions/messenger-webhook/index.ts
+      - name: Run Messenger webhook unit tests
+        run: deno test supabase/functions/messenger-webhook/index_test.ts
       - name: Check Sakura Manager WebView JavaScript syntax
         run: |
           python - <<'PY'
