@@ -1,0 +1,43 @@
+# Sakura AI Sales Agent — isolated MVP
+
+This branch adds a Facebook Messenger webhook for Sakura Cosmetics. It is deliberately isolated from the production store and does not deploy or alter the live application.
+
+## Current design
+
+- Consultative Egyptian-Arabic sales conversation.
+- Balanced recommendation: a suitable routine when one exists, otherwise an appropriate individual product.
+- Catalog is read from the existing \`sakura_app_state\` record in the Sakura Manager Supabase project.
+- Only original HTTPS image URLs stored in product \`img\` and routine \`image\`/\`img\` fields are sent.
+- If a routine has a combined image, it is sent first, followed by the selected individual product images.
+- Conversation history is stored in dedicated Messenger tables.
+- The AI cannot invent stock, prices, products, discounts, ingredients, or medical claims.
+
+## Important current data limitations
+
+The current manager state was inspected read-only: it contains 17 product records, but the routine array is empty and the sample product image URLs are blank. Therefore the webhook can answer from existing product fields, but it cannot yet send product photos or recommend saved routines until original image URLs and routine records are added in Sakura Manager.
+
+## Required Supabase Edge Function secrets
+
+Set these in the Sakura Manager Supabase project before deploying the function:
+
+- \`SUPABASE_URL\`
+- \`SUPABASE_SERVICE_ROLE_KEY\` (server-side secret only; never put in Android or browser code)
+- \`SAKURA_OWNER_ID\` (the manager account UUID)
+- \`OPENAI_API_KEY\`
+- \`OPENAI_MODEL\` (optional; default \`gpt-4.1-mini\`)
+- \`META_APP_SECRET\`
+- \`META_VERIFY_TOKEN\`
+- \`META_PAGE_ACCESS_TOKEN\`
+- \`META_GRAPH_VERSION\` (use a currently supported Meta Graph API version)
+
+## Deployment checklist
+
+1. Apply \`supabase/migrations/20261217_messenger_sales_agent.sql\` to a non-production/test project first.
+2. Deploy \`supabase/functions/messenger-webhook\` to a test Supabase project and configure secrets.
+3. Configure a Meta App webhook for the Page \`messages\` field and subscribe the Page.
+4. Complete Meta app review / permissions required for the intended Page and production use.
+5. Test with an authorized test account before enabling customer replies.
+6. Add original product photos and saved routines to Sakura Manager, then test image delivery.
+7. Add human handoff controls in the manager UI before broad activation.
+
+Do not deploy to production or enable automatic replies until the owner approves the preview and Meta permissions are confirmed.
