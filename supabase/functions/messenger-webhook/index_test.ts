@@ -50,6 +50,8 @@ Deno.test("AI selections are restricted to known catalog IDs and three products"
     routine_id: "r1",
   }, available, activeRoutines);
   assert(result.reply === "أهلاً بيكي 🌸", "reply was not trimmed");
+  const longReply = sanitizeAISelection({ reply: "ا".repeat(2200) }, available, activeRoutines);
+  assert(Array.from(longReply.reply).length === 1800, "reply was not capped to a safe Messenger length");
   assert(result.productIds.join(",") === "p1,p2,p3", "unknown, duplicate, or excess product IDs were retained");
   assert(result.routineId === "r1", "valid routine ID was rejected");
 
