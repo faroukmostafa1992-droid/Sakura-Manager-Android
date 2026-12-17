@@ -23,6 +23,9 @@ create index if not exists messenger_conversations_owner_recent_idx
   on public.messenger_conversations(owner_id, last_message_at desc);
 create index if not exists messenger_messages_conversation_recent_idx
   on public.messenger_messages(conversation_id, created_at);
+create unique index if not exists messenger_messages_platform_message_id_uidx
+  on public.messenger_messages(platform_message_id)
+  where platform_message_id is not null;
 
 alter table public.messenger_conversations enable row level security;
 alter table public.messenger_messages enable row level security;
