@@ -1,0 +1,3 @@
+[functions.messenger-webhook]
+# Meta calls this endpoint directly; validate requests with x-hub-signature-256 in the function.
+verify_jwt = false
