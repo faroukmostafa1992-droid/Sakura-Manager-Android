@@ -53,3 +53,16 @@ Do not deploy to production or enable automatic replies until the owner approves
 - If the Meta send request fails or times out after the send was initiated, the reply is marked `uncertain` and suppressed from automatic retry. This is intentional: the Graph API may have accepted a request even if the webhook did not receive the response. Review the conversation manually before retrying.
 - The database migration and Edge Function changes are branch-only. They have not been applied or deployed.
 - GitHub type-check is not an end-to-end Meta/Supabase test. Real webhook verification, database RPC behavior, delivery, and the staff handoff UI remain to be tested in a dedicated test project.
+
+
+## Sakura Manager Messenger inbox
+
+The Android app is a WebView wrapper around `app/src/main/assets/index.html`. The feature branch now adds a **رسائل العملاء** tab to that manager interface:
+
+- Lists the latest 100 conversations using the signed-in manager's authenticated Supabase session and existing owner-scoped RLS policies.
+- Opens the conversation history and shows inbound/outbound messages plus processing and delivery state.
+- Allows the manager to switch a conversation to `bot`, `human`, or `closed`.
+- Switching to `human` or `closed` pauses automatic AI replies. Switching back to `bot` re-enables them for new incoming messages.
+- Staff should reply to customers from Meta Business Suite / Messenger while the conversation is in human mode; this MVP does not send staff replies from the manager screen.
+
+The inbox expects both Messenger migrations to have been applied to a test Supabase project before testing. It does not expose service-role credentials in the app. The APK build workflow has been enabled for this feature branch so the UI can be validated without merging to the production branch.
