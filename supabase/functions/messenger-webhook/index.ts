@@ -85,10 +85,18 @@ export function getActiveRoutines(routines: Routine[]) {
   return routines.filter((routine) => routine.active !== false);
 }
 
+export function getAvailableRoutines(routines: Routine[], availableProducts: Product[]) {
+  const availableIds = new Set(availableProducts.map((product) => product.id));
+  return getActiveRoutines(routines).filter((routine) => {
+    const linkedIds = routine.productIds ?? routine.products ?? [];
+    return linkedIds.length === 0 || linkedIds.every((id) => availableIds.has(id));
+  });
+}
+
 async function callSalesAI(message: string, products: Product[], routines: Routine[]) {
   const model = env("OPENAI_MODEL", "gpt-4.1-mini");
   const availableProducts = getAvailableProducts(products);
-  const activeRoutines = getActiveRoutines(routines);
+  const activeRoutines = getAvailableRoutines(routines, availableProducts);
   const catalog = {
     products: availableProducts.map((p) => ({
       id: p.id, name: p.name, size: p.size ?? "",
