@@ -73,3 +73,10 @@ The inbox expects all three Messenger migrations to have been applied to a test 
 - The final Messenger migration explicitly grants the Edge Function's `service_role` access to the two new tables. This matters for Supabase projects where newly created public tables are not automatically exposed through the Data API.
 - The claim RPC converts expired in-flight sends to `uncertain` rather than resending them, and caps automatic attempts at five.
 - A definite non-2xx response from Meta is recorded as `failed` and returns an error so Meta can redeliver. A network error or timeout after initiating the send is recorded as `uncertain` and is not automatically resent.
+
+## Free validation completed
+
+- The webhook has isolated unit tests for Meta HMAC signature validation, HTTPS-only image URLs, and allowlisting/deduplicating AI-selected product and routine IDs.
+- These tests run in the GitHub Actions check alongside Deno type-checking and the manager WebView JavaScript syntax check.
+- The authenticated manager role is granted column-level update access only to the conversation `status` field; it cannot rewrite conversation ownership or platform identity.
+- A second existing Supabase project was inspected read-only and contains a populated Sakura schema, so it is not being repurposed as a test database. No paid branch or new project is being created.
