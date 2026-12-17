@@ -77,7 +77,10 @@ class MessengerSendError extends Error {
 
 export function getAvailableProducts(products: Product[]) {
   return products.filter((product) =>
-    product.active !== false && Number.isFinite(Number(product.stock)) && Number(product.stock) > 0
+    product.active !== false &&
+    typeof product.stock === "number" &&
+    Number.isFinite(product.stock) &&
+    product.stock > 0
   );
 }
 
@@ -88,8 +91,10 @@ export function getActiveRoutines(routines: Routine[]) {
 export function getAvailableRoutines(routines: Routine[], availableProducts: Product[]) {
   const availableIds = new Set(availableProducts.map((product) => product.id));
   return getActiveRoutines(routines).filter((routine) => {
-    const linkedIds = routine.productIds ?? routine.products ?? [];
-    return linkedIds.length === 0 || linkedIds.every((id) => availableIds.has(id));
+    const linkedIds = routine.productIds ?? routine.products;
+    if (linkedIds == null) return true;
+    if (!Array.isArray(linkedIds)) return false;
+    return linkedIds.every((id) => typeof id === "string" && availableIds.has(id));
   });
 }
 
