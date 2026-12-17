@@ -138,6 +138,12 @@ async function sendOriginalImages(psid: string, products: Product[], routines: R
 }
 
 async function persistMessage(supabase: ReturnType<typeof createClient>, ownerId: string, psid: string, direction: "inbound" | "outbound", body: string, metaId?: string) {
+  if (metaId) {
+    const { data: prior, error: duplicateCheckError } = await supabase.from("messenger_messages")
+      .select("id").eq("platform_message_id", metaId).maybeSingle();
+    if (duplicateCheckError) throw duplicateCheckError;
+    if (prior) return false;
+  }
   const { data: conversation, error: findError } = await supabase.from("messenger_conversations")
     .upsert({ owner_id: ownerId, platform: "facebook", page_scoped_id: psid, last_message_at: new Date().toISOString() },
       { onConflict: "owner_id,platform,page_scoped_id" })
@@ -147,6 +153,7 @@ async function persistMessage(supabase: ReturnType<typeof createClient>, ownerId
     conversation_id: conversation.id, direction, body, platform_message_id: metaId ?? null,
   });
   if (error) throw error;
+  return true;
 }
 
 Deno.serve(async (req) => {
@@ -174,7 +181,8 @@ Deno.serve(async (req) => {
         if (item.message?.is_echo || !item.message?.text || !item.sender?.id) continue;
         const psid = String(item.sender.id);
         const incoming = String(item.message.text).slice(0, 4000);
-        await persistMessage(supabase, ownerId, psid, "inbound", incoming, item.message.mid);
+        const isNewMessage = await persistMessage(supabase, ownerId, psid, "inbound", incoming, item.message.mid);
+        if (!isNewMessage) continue;
         const result = await callSalesAI(incoming, products, routines);
         await sendMessengerMessage(psid, { text: result.reply });
         await persistMessage(supabase, ownerId, psid, "outbound", result.reply);
