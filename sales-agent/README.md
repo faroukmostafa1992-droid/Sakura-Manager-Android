@@ -9,7 +9,10 @@ This branch adds a Facebook Messenger webhook for Sakura Cosmetics. It is delibe
 - Catalog is read from the existing \`sakura_app_state\` record in the Sakura Manager Supabase project.
 - Only original HTTPS image URLs stored in product \`img\` and routine \`image\`/\`img\` fields are sent.
 - If a routine has a combined image, it is sent first, followed by the selected individual product images.
-- Conversation history is stored in dedicated Messenger tables.
+- Conversation history and per-message processing state are stored in dedicated Messenger tables.
+- Human/closed conversation states suppress AI replies; the state is checked again immediately before sending.
+- Inbound messages are claimed atomically with a short processing lease, so concurrent Meta retries do not generate parallel replies.
+- OpenAI and Meta requests have explicit timeouts. A send with an uncertain outcome is marked `uncertain` and is not automatically resent, avoiding a likely duplicate at the cost of requiring human review.
 - The AI cannot invent stock, prices, products, discounts, ingredients, or medical claims.
 
 ## Important current data limitations
@@ -41,3 +44,12 @@ Set these in the Sakura Manager Supabase project before deploying the function:
 7. Add human handoff controls in the manager UI before broad activation.
 
 Do not deploy to production or enable automatic replies until the owner approves the preview and Meta permissions are confirmed.
+
+
+## Reliability notes and remaining work
+
+- `claim_messenger_inbound_message` performs an atomic database claim and increments `attempt_count`.
+- If AI generation fails before sending, the inbound message is marked failed and can be retried by a subsequent Meta delivery.
+- If the Meta send request fails or times out after the send was initiated, the reply is marked `uncertain` and suppressed from automatic retry. This is intentional: the Graph API may have accepted a request even if the webhook did not receive the response. Review the conversation manually before retrying.
+- The database migration and Edge Function changes are branch-only. They have not been applied or deployed.
+- GitHub type-check is not an end-to-end Meta/Supabase test. Real webhook verification, database RPC behavior, delivery, and the staff handoff UI remain to be tested in a dedicated test project.
