@@ -1,6 +1,7 @@
 import {
   getActiveRoutines,
   getAvailableProducts,
+  getAvailableRoutines,
   safeImageUrl,
   sanitizeAISelection,
   verifyMetaSignature,
@@ -68,4 +69,16 @@ Deno.test("only active products with positive stock and active routines enter th
   assert(getAvailableProducts(products).map((p) => p.id).join(",") === "ready", "unavailable products entered the AI catalog");
   const routines = [{ id: "live", name: "Live" }, { id: "hidden", name: "Hidden", active: false }];
   assert(getActiveRoutines(routines).map((r) => r.id).join(",") === "live", "inactive routine entered the AI catalog");
+});
+
+Deno.test("routines linked to unavailable products are not recommended", () => {
+  const available = [{ id: "in-stock", name: "Available", stock: 1 }];
+  const routines = [
+    { id: "valid", name: "Valid routine", productIds: ["in-stock"] },
+    { id: "missing", name: "Missing product routine", productIds: ["out-of-stock"] },
+    { id: "mixed", name: "Mixed routine", productIds: ["in-stock", "out-of-stock"] },
+    { id: "inactive", name: "Inactive routine", productIds: ["in-stock"], active: false },
+  ];
+  const result = getAvailableRoutines(routines, available);
+  assert(result.map((routine) => routine.id).join(",") === "valid", "routine with unavailable product was retained");
 });
