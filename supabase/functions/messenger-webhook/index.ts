@@ -18,8 +18,11 @@ const required = (name: string) => {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
-async function verifyMetaSignature(rawBody: string, signature: string | null) {
-  const secret = required("META_APP_SECRET");
+export async function verifyMetaSignature(
+  rawBody: string,
+  signature: string | null,
+  secret = required("META_APP_SECRET"),
+) {
   if (!signature?.startsWith("sha256=")) return false;
   const key = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
@@ -111,17 +114,7 @@ async function callSalesAI(message: string, products: Product[], routines: Routi
   }, 25000, async (res) => res.ok ? await res.json() : await res.text());
   if (!response.ok) throw new Error("OpenAI request failed: " + response.status + " " + String(payload).slice(0, 500));
   const raw = payload.choices?.[0]?.message?.content ?? "{}";
-  const parsed = JSON.parse(raw);
-  const productIds = Array.isArray(parsed.product_ids)
-    ? parsed.product_ids.filter((id: string) => catalog.products.some((p) => p.id === id)).slice(0, 3)
-    : [];
-  const routineId = catalog.routines.some((r) => r.id === parsed.routine_id) ? parsed.routine_id : null;
-  return {
-    reply: typeof parsed.reply === "string" && parsed.reply.trim()
-      ? parsed.reply.trim()
-      : "ممكن أعرف نوع بشرتك وإيه أكتر حاجة حابة تهتمي بيها؟ 🌸",
-    productIds, routineId,
-  };
+  return sanitizeAISelection(JSON.parse(raw), products, routines);
 }
 
 async function sendMessengerMessage(psid: string, message: Record<string, unknown>) {
@@ -152,12 +145,34 @@ async function sendMessengerMessage(psid: string, message: Record<string, unknow
   }
 }
 
-function safeImageUrl(value: unknown): string | null {
+export function safeImageUrl(value: unknown): string | null {
   if (typeof value !== "string") return null;
   try {
     const url = new URL(value);
     return url.protocol === "https:" ? url.toString() : null;
   } catch { return null; }
+}
+
+export function sanitizeAISelection(parsed: unknown, products: Product[], routines: Routine[]) {
+  const value = parsed && typeof parsed === "object"
+    ? parsed as Record<string, unknown>
+    : {};
+  const productIds = Array.isArray(value.product_ids)
+    ? [...new Set(value.product_ids.filter((id): id is string =>
+      typeof id === "string" && products.some((product) => product.id === id)
+    ))].slice(0, 3)
+    : [];
+  const routineId = typeof value.routine_id === "string" &&
+      routines.some((routine) => routine.id === value.routine_id)
+    ? value.routine_id
+    : null;
+  return {
+    reply: typeof value.reply === "string" && value.reply.trim()
+      ? value.reply.trim()
+      : "ممكن أعرف نوع بشرتك وإيه أكتر حاجة حابة تهتمي بيها؟ 🌸",
+    productIds,
+    routineId,
+  };
 }
 
 async function sendOriginalImages(psid: string, products: Product[], routines: Routine[], routineId: string | null, productIds: string[]) {
@@ -240,7 +255,7 @@ async function persistOutboundMessage(supabase: any, conversationId: string, bod
   if (error) throw error;
 }
 
-Deno.serve(async (req) => {
+if (import.meta.main) Deno.serve(async (req) => {
   try {
     if (req.method === "GET") {
       const url = new URL(req.url);
