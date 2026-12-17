@@ -41,7 +41,7 @@ Set these in the Sakura Manager Supabase project before deploying the function:
 4. Complete Meta app review / permissions required for the intended Page and production use.
 5. Test with an authorized test account before enabling customer replies.
 6. Add original product photos and saved routines to Sakura Manager, then test image delivery.
-7. Add human handoff controls in the manager UI before broad activation.
+7. Verify the manager UI can list conversations and switch between bot, human, and closed modes.
 
 Do not deploy to production or enable automatic replies until the owner approves the preview and Meta permissions are confirmed.
 
@@ -65,4 +65,11 @@ The Android app is a WebView wrapper around `app/src/main/assets/index.html`. Th
 - Switching to `human` or `closed` pauses automatic AI replies. Switching back to `bot` re-enables them for new incoming messages.
 - Staff should reply to customers from Meta Business Suite / Messenger while the conversation is in human mode; this MVP does not send staff replies from the manager screen.
 
-The inbox expects both Messenger migrations to have been applied to a test Supabase project before testing. It does not expose service-role credentials in the app. The APK build workflow has been enabled for this feature branch so the UI can be validated without merging to the production branch.
+The inbox expects all three Messenger migrations to have been applied to a test Supabase project before testing. It does not expose service-role credentials in the app. The APK build workflow has been enabled for this feature branch so the UI can be validated without merging to the production branch.
+
+
+## Database access and retry safeguards
+
+- The final Messenger migration explicitly grants the Edge Function's `service_role` access to the two new tables. This matters for Supabase projects where newly created public tables are not automatically exposed through the Data API.
+- The claim RPC converts expired in-flight sends to `uncertain` rather than resending them, and caps automatic attempts at five.
+- A definite non-2xx response from Meta is recorded as `failed` and returns an error so Meta can redeliver. A network error or timeout after initiating the send is recorded as `uncertain` and is not automatically resent.
