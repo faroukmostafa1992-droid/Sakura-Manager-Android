@@ -45,6 +45,8 @@ create policy "Owners can read messages in their conversations"
 
 -- Writes are performed only by the Edge Function with the service-role key.
 revoke all on public.messenger_conversations from anon, authenticated;
-grant select, update on public.messenger_conversations to authenticated;
+grant select on public.messenger_conversations to authenticated;
+-- The manager UI may change only the handoff state, not conversation ownership or identity.
+grant update (status) on public.messenger_conversations to authenticated;
 revoke all on public.messenger_messages from anon, authenticated;
 grant select on public.messenger_messages to authenticated;
