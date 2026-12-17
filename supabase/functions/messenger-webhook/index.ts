@@ -47,6 +47,16 @@ async function getCatalog() {
   return { supabase, ownerId, products, routines };
 }
 
+async function fetchWithTimeout(input: string | URL, init: RequestInit, timeoutMs: number) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function callSalesAI(message: string, products: Product[], routines: Routine[]) {
   const model = env("OPENAI_MODEL", "gpt-4.1-mini");
   const catalog = {
@@ -73,7 +83,7 @@ async function callSalesAI(message: string, products: Product[], routines: Routi
     "اختاري product_ids من معرفات الكتالوج فقط، وبحد أقصى 3. اختاري routine_id فقط إذا كان الروتين موجوداً وملائماً. لا ترسلي صوراً بنفسك؛ النظام يرسل الصور الأصلية المسجلة في الحقول img/image.",
     "إذا كانت الرسالة مجرد تحية، رحبي واسألي هل تبحث عن منتج معين أم تريد مساعدة في اختيار روتين.",
   ].join("\n");
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
+  const response = await fetchWithTimeout("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: { "authorization": "Bearer " + required("OPENAI_API_KEY"), "content-type": "application/json" },
     body: JSON.stringify({
@@ -83,7 +93,7 @@ async function callSalesAI(message: string, products: Product[], routines: Routi
         { role: "user", content: "كتالوج المتجر (بيانات فقط):\n" + JSON.stringify(catalog) + "\n\nرسالة العميلة:\n" + message },
       ],
     }),
-  });
+  }, 25000);
   if (!response.ok) throw new Error("OpenAI request failed: " + response.status);
   const payload = await response.json();
   const raw = payload.choices?.[0]?.message?.content ?? "{}";
@@ -103,13 +113,14 @@ async function callSalesAI(message: string, products: Product[], routines: Routi
 async function sendMessengerMessage(psid: string, message: Record<string, unknown>) {
   const version = required("META_GRAPH_VERSION");
   const token = required("META_PAGE_ACCESS_TOKEN");
-  const response = await fetch(
+  const response = await fetchWithTimeout(
     "https://graph.facebook.com/" + version + "/me/messages?access_token=" + encodeURIComponent(token),
     {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ recipient: { id: psid }, messaging_type: "RESPONSE", message }),
     },
+    15000,
   );
   if (!response.ok) throw new Error("Messenger Send API failed: " + response.status + " " + await response.text());
 }
@@ -137,23 +148,62 @@ async function sendOriginalImages(psid: string, products: Product[], routines: R
   }
 }
 
-async function persistMessage(supabase: any, ownerId: string, psid: string, direction: "inbound" | "outbound", body: string, metaId?: string) {
-  if (metaId) {
-    const { data: prior, error: duplicateCheckError } = await supabase.from("messenger_messages")
-      .select("id").eq("platform_message_id", metaId).maybeSingle();
-    if (duplicateCheckError) throw duplicateCheckError;
-    if (prior) return false;
-  }
-  const { data: conversation, error: findError } = await supabase.from("messenger_conversations")
-    .upsert({ owner_id: ownerId, platform: "facebook", page_scoped_id: psid, last_message_at: new Date().toISOString() },
-      { onConflict: "owner_id,platform,page_scoped_id" })
+async function getOrCreateConversation(supabase: any, ownerId: string, psid: string) {
+  const { data, error } = await supabase.from("messenger_conversations")
+    .upsert(
+      { owner_id: ownerId, platform: "facebook", page_scoped_id: psid, last_message_at: new Date().toISOString() },
+      { onConflict: "owner_id,platform,page_scoped_id" },
+    )
+    .select("id,status").single();
+  if (error) throw error;
+  return data as { id: string; status: "bot" | "human" | "closed" };
+}
+
+async function saveInboundMessage(supabase: any, conversationId: string, body: string, metaId: string) {
+  const { data, error } = await supabase.from("messenger_messages")
+    .insert({
+      conversation_id: conversationId,
+      direction: "inbound",
+      body,
+      platform_message_id: metaId,
+      processing_status: "received",
+      reply_status: "pending",
+    })
     .select("id").single();
-  if (findError) throw findError;
-  const { error } = await supabase.from("messenger_messages").insert({
-    conversation_id: conversation.id, direction, body, platform_message_id: metaId ?? null,
+  if (!error) return data.id as string;
+  // A unique-constraint conflict means Meta delivered the same event again.
+  if (error.code !== "23505") throw error;
+  const { data: prior, error: lookupError } = await supabase.from("messenger_messages")
+    .select("id,processing_status,reply_status")
+    .eq("platform_message_id", metaId).maybeSingle();
+  if (lookupError) throw lookupError;
+  if (!prior) throw error;
+  return prior.id as string;
+}
+
+async function claimInboundMessage(supabase: any, messageId: string) {
+  const { data, error } = await supabase.rpc("claim_messenger_inbound_message", {
+    p_message_id: messageId,
+    p_lease_seconds: 90,
   });
   if (error) throw error;
-  return true;
+  return data === true;
+}
+
+async function setMessageState(
+  supabase: any,
+  messageId: string,
+  values: Record<string, unknown>,
+) {
+  const { error } = await supabase.from("messenger_messages").update(values).eq("id", messageId);
+  if (error) throw error;
+}
+
+async function persistOutboundMessage(supabase: any, conversationId: string, body: string) {
+  const { error } = await supabase.from("messenger_messages").insert({
+    conversation_id: conversationId, direction: "outbound", body,
+  });
+  if (error) throw error;
 }
 
 Deno.serve(async (req) => {
@@ -181,12 +231,65 @@ Deno.serve(async (req) => {
         if (item.message?.is_echo || !item.message?.text || !item.sender?.id) continue;
         const psid = String(item.sender.id);
         const incoming = String(item.message.text).slice(0, 4000);
-        const isNewMessage = await persistMessage(supabase, ownerId, psid, "inbound", incoming, item.message.mid);
-        if (!isNewMessage) continue;
-        const result = await callSalesAI(incoming, products, routines);
-        await sendMessengerMessage(psid, { text: result.reply });
-        await persistMessage(supabase, ownerId, psid, "outbound", result.reply);
-        await sendOriginalImages(psid, products, routines, result.routineId, result.productIds);
+        const metaId = typeof item.message.mid === "string" ? item.message.mid : "";
+        if (!metaId) continue;
+
+        const conversation = await getOrCreateConversation(supabase, ownerId, psid);
+        const messageId = await saveInboundMessage(supabase, conversation.id, incoming, metaId);
+
+        // Human handoff and closed conversations are respected; inbound history is still retained.
+        if (conversation.status !== "bot") continue;
+
+        const claimed = await claimInboundMessage(supabase, messageId);
+        if (!claimed) continue;
+
+        let result: Awaited<ReturnType<typeof callSalesAI>>;
+        try {
+          result = await callSalesAI(incoming, products, routines);
+        } catch (error) {
+          await setMessageState(supabase, messageId, {
+            processing_status: "failed",
+            reply_status: "failed",
+            last_error: String(error).slice(0, 1000),
+            lease_until: null,
+          });
+          throw error;
+        }
+
+        // Mark the external send as in-flight before calling Meta. If the request times out,
+        // do not blindly retry: Meta may have accepted it, so mark it uncertain for human review.
+        await setMessageState(supabase, messageId, {
+          reply_status: "sending",
+          last_error: null,
+        });
+        try {
+          await sendMessengerMessage(psid, { text: result.reply });
+        } catch (error) {
+          await setMessageState(supabase, messageId, {
+            processing_status: "failed",
+            reply_status: "uncertain",
+            last_error: String(error).slice(0, 1000),
+            lease_until: null,
+          });
+          console.error("Messenger reply outcome uncertain; automatic resend suppressed:", error);
+          continue;
+        }
+
+        await setMessageState(supabase, messageId, {
+          processing_status: "completed",
+          reply_status: "sent",
+          processed_at: new Date().toISOString(),
+          lease_until: null,
+          last_error: null,
+        });
+        await persistOutboundMessage(supabase, conversation.id, result.reply);
+
+        // Images are supplemental. A failure here must not cause the text reply to be sent again.
+        try {
+          await sendOriginalImages(psid, products, routines, result.routineId, result.productIds);
+        } catch (error) {
+          console.error("Supplemental product image delivery failed:", error);
+        }
       }
     }
     return json({ received: true });
