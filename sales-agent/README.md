@@ -80,3 +80,7 @@ The inbox expects all three Messenger migrations to have been applied to a test 
 - These tests run in the GitHub Actions check alongside Deno type-checking and the manager WebView JavaScript syntax check.
 - The authenticated manager role is granted column-level update access only to the conversation `status` field; it cannot rewrite conversation ownership or platform identity.
 - A second existing Supabase project was inspected read-only and contains a populated Sakura schema, so it is not being repurposed as a test database. No paid branch or new project is being created.
+
+- AI product recommendations are allowlisted against products that are currently active and have positive stock; missing/unknown stock is treated as unavailable. Missing prices are passed as `null`, never as a fabricated zero price.
+- Routines are allowlisted only when active and when every explicitly linked product is currently available. Routines with no explicit product links remain eligible for AI suitability assessment.
+- Unit tests cover signature validation, safe image URLs, catalog allowlisting, out-of-stock/inactive product rejection, and routine stock dependencies.
