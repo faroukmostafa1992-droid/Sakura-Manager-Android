@@ -1,4 +1,6 @@
 import {
+  getActiveRoutines,
+  getAvailableProducts,
   safeImageUrl,
   sanitizeAISelection,
   verifyMetaSignature,
@@ -30,19 +32,40 @@ Deno.test("image URLs must be valid HTTPS URLs", () => {
 });
 
 Deno.test("AI selections are restricted to known catalog IDs and three products", () => {
-  const products = [{ id: "p1", name: "One" }, { id: "p2", name: "Two" }, { id: "p3", name: "Three" }, { id: "p4", name: "Four" }];
-  const routines = [{ id: "r1", name: "Routine" }];
+  const products = [
+    { id: "p1", name: "One", stock: 2 },
+    { id: "p2", name: "Two", stock: 1 },
+    { id: "p3", name: "Three", stock: 4 },
+    { id: "p4", name: "Four", stock: 2 },
+    { id: "out", name: "Out of stock", stock: 0 },
+    { id: "inactive", name: "Inactive", stock: 5, active: false },
+  ];
+  const available = getAvailableProducts(products);
+  const routines = [{ id: "r1", name: "Routine", active: true }, { id: "off", name: "Inactive routine", active: false }];
+  const activeRoutines = getActiveRoutines(routines);
   const result = sanitizeAISelection({
     reply: "  أهلاً بيكي 🌸  ",
     product_ids: ["p1", "unknown", "p1", "p2", "p3", "p4"],
     routine_id: "r1",
-  }, products, routines);
+  }, available, activeRoutines);
   assert(result.reply === "أهلاً بيكي 🌸", "reply was not trimmed");
   assert(result.productIds.join(",") === "p1,p2,p3", "unknown, duplicate, or excess product IDs were retained");
   assert(result.routineId === "r1", "valid routine ID was rejected");
 
-  const fallback = sanitizeAISelection({ reply: "", product_ids: ["unknown"], routine_id: "missing" }, products, routines);
+  const fallback = sanitizeAISelection({ reply: "", product_ids: ["unknown", "out", "inactive"], routine_id: "off" }, available, activeRoutines);
   assert(fallback.reply.length > 0, "empty reply did not receive fallback");
   assert(fallback.productIds.length === 0, "unknown product ID was retained");
   assert(fallback.routineId === null, "unknown routine ID was retained");
+});
+
+Deno.test("only active products with positive stock and active routines enter the AI catalog", () => {
+  const products = [
+    { id: "ready", name: "Ready", stock: 2 },
+    { id: "empty", name: "Empty", stock: 0 },
+    { id: "paused", name: "Paused", stock: 3, active: false },
+    { id: "unknown", name: "Unknown stock" },
+  ];
+  assert(getAvailableProducts(products).map((p) => p.id).join(",") === "ready", "unavailable products entered the AI catalog");
+  const routines = [{ id: "live", name: "Live" }, { id: "hidden", name: "Hidden", active: false }];
+  assert(getActiveRoutines(routines).map((r) => r.id).join(",") === "live", "inactive routine entered the AI catalog");
 });
