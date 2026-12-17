@@ -26,10 +26,14 @@ jobs:
       - name: Check Sakura Manager WebView JavaScript syntax
         run: |
           python - <<'PY'
-          import re
           from pathlib import Path
           html = Path("app/src/main/assets/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, flags=re.S | re.I)
+          scripts = []
+          for part in html.split("<script")[1:]:
+              tag, rest = part.split(">", 1)
+              if "src=" in tag.lower():
+                  continue
+              scripts.append(rest.split("</script>", 1)[0])
           inline = [script for script in scripts if script.strip()]
           if not inline:
               raise SystemExit("No inline application script found")
