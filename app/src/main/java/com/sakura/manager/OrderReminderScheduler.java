@@ -9,14 +9,14 @@ import android.os.Build;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 public final class OrderReminderScheduler {
     static final String PREFS = "sakura_order_reminders";
     static final String KEY_ORDERS = "pending_orders";
+    static final String KEY_NOTIFIED = "notified_orders";
     private static final long THREE_DAYS = 3L * 24L * 60L * 60L * 1000L;
-    private static final long ONE_DAY = 24L * 60L * 60L * 1000L;
 
     private OrderReminderScheduler() {}
 
@@ -24,32 +24,44 @@ public final class OrderReminderScheduler {
         android.content.SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         JSONArray previous;
         try { previous = new JSONArray(prefs.getString(KEY_ORDERS, "[]")); } catch (Exception e) { previous = new JSONArray(); }
+        JSONArray orders;
+        try { orders = new JSONArray(json); } catch (Exception e) { orders = new JSONArray(); }
+        Set<String> activeIds = new HashSet<>();
+        for (int i = 0; i < orders.length(); i++) {
+            JSONObject order = orders.optJSONObject(i);
+            if (order != null) {
+                String id = order.optString("id", "");
+                if (!id.isEmpty()) activeIds.add(id);
+            }
+        }
+
         AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         NotificationManager notifications = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         for (int i = 0; i < previous.length(); i++) {
             JSONObject old = previous.optJSONObject(i);
             if (old == null) continue;
             String oldId = old.optString("id", "");
-            if (!oldId.isEmpty()) {
-                Intent oldIntent = new Intent(context, OrderReminderReceiver.class);
-                oldIntent.putExtra("order_id", oldId);
-                PendingIntent oldPi = PendingIntent.getBroadcast(context, oldId.hashCode(), oldIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                alarms.cancel(oldPi);
-                oldPi.cancel();
-                notifications.cancel(oldId.hashCode());
-            }
+            if (oldId.isEmpty()) continue;
+            Intent oldIntent = new Intent(context, OrderReminderReceiver.class);
+            oldIntent.putExtra("order_id", oldId);
+            PendingIntent oldPi = PendingIntent.getBroadcast(context, oldId.hashCode(), oldIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            alarms.cancel(oldPi);
+            oldPi.cancel();
+            if (!activeIds.contains(oldId)) notifications.cancel(oldId.hashCode());
         }
-        prefs.edit().putString(KEY_ORDERS, json).apply();
-        JSONArray orders;
-        try { orders = new JSONArray(json); } catch (Exception e) { orders = new JSONArray(); }
+
+        Set<String> notified = new HashSet<>(prefs.getStringSet(KEY_NOTIFIED, new HashSet<>()));
+        notified.retainAll(activeIds);
+        prefs.edit().putString(KEY_ORDERS, json).putStringSet(KEY_NOTIFIED, notified).apply();
+
         for (int i = 0; i < orders.length(); i++) {
-            JSONObject o = orders.optJSONObject(i);
-            if (o == null) continue;
-            String id = o.optString("id", "");
-            String date = o.optString("date", "");
+            JSONObject order = orders.optJSONObject(i);
+            if (order == null) continue;
+            String id = order.optString("id", "");
+            if (id.isEmpty() || notified.contains(id)) continue;
             long created;
-            try { created = Instant.parse(date).toEpochMilli(); } catch (Exception e) { continue; }
-            schedule(context, alarms, id, o.optString("number", "Order"), o.optString("customer", ""), created + THREE_DAYS);
+            try { created = Instant.parse(order.optString("date", "")).toEpochMilli(); } catch (Exception e) { continue; }
+            schedule(context, alarms, id, order.optString("number", "Order"), order.optString("customer", ""), created + THREE_DAYS);
         }
     }
 
@@ -64,11 +76,6 @@ public final class OrderReminderScheduler {
         long when = Math.max(System.currentTimeMillis() + 1000L, at);
         if (Build.VERSION.SDK_INT >= 23) alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, when, pi);
         else alarms.set(AlarmManager.RTC_WAKEUP, when, pi);
-    }
-
-    static void scheduleNextDay(Context context, String id, String number, String customer) {
-        AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        schedule(context, alarms, id, number, customer, System.currentTimeMillis() + ONE_DAY);
     }
 
     public static void restoreAfterBoot(Context context) {
