@@ -1,4 +1,5 @@
 name: Build Sakura Manager APK
+# Rebuild on accounting release commit.
 on:
   workflow_dispatch:
   push:
