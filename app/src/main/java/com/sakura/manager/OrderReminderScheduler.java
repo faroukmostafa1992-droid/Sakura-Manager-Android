@@ -2,6 +2,7 @@ package com.sakura.manager;
 
 import android.app.AlarmManager;
 import android.app.PendingIntent;
+import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
@@ -20,8 +21,25 @@ public final class OrderReminderScheduler {
     private OrderReminderScheduler() {}
 
     public static void sync(Context context, String json) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_ORDERS, json).apply();
+        android.content.SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        JSONArray previous;
+        try { previous = new JSONArray(prefs.getString(KEY_ORDERS, "[]")); } catch (Exception e) { previous = new JSONArray(); }
         AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        NotificationManager notifications = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        for (int i = 0; i < previous.length(); i++) {
+            JSONObject old = previous.optJSONObject(i);
+            if (old == null) continue;
+            String oldId = old.optString("id", "");
+            if (!oldId.isEmpty()) {
+                Intent oldIntent = new Intent(context, OrderReminderReceiver.class);
+                oldIntent.putExtra("order_id", oldId);
+                PendingIntent oldPi = PendingIntent.getBroadcast(context, oldId.hashCode(), oldIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                alarms.cancel(oldPi);
+                oldPi.cancel();
+                notifications.cancel(oldId.hashCode());
+            }
+        }
+        prefs.edit().putString(KEY_ORDERS, json).apply();
         JSONArray orders;
         try { orders = new JSONArray(json); } catch (Exception e) { orders = new JSONArray(); }
         for (int i = 0; i < orders.length(); i++) {
