@@ -49,7 +49,7 @@ public final class OrderReminderScheduler {
             String date = o.optString("date", "");
             long created;
             try { created = Instant.parse(date).toEpochMilli(); } catch (Exception e) { continue; }
-            schedule(context, alarms, id, o.optString("number", "Order"), o.optString("customer", ""), created + FIVE_DAYS);
+            schedule(context, alarms, id, o.optString("number", "Order"), o.optString("customer", ""), created + THREE_DAYS);
         }
     }
 
