@@ -15,7 +15,7 @@ import java.util.List;
 public final class OrderReminderScheduler {
     static final String PREFS = "sakura_order_reminders";
     static final String KEY_ORDERS = "pending_orders";
-    private static final long FIVE_DAYS = 5L * 24L * 60L * 60L * 1000L;
+    private static final long THREE_DAYS = 3L * 24L * 60L * 60L * 1000L;
     private static final long ONE_DAY = 24L * 60L * 60L * 1000L;
 
     private OrderReminderScheduler() {}
