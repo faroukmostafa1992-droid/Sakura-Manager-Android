@@ -1,6 +1,8 @@
 package com.sakura.manager;
 
 import android.app.Activity;
+import android.os.Build;
+import android.content.pm.PackageManager;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.ClipData;
@@ -23,9 +25,11 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
     private static final int FILE_PICKER = 4102;
+    private static final int NOTIFICATION_PERMISSION_REQUEST = 4103;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_PERMISSION_REQUEST);
         webView = new WebView(this);
         setContentView(webView);
         WebSettings settings = webView.getSettings();
@@ -100,6 +104,10 @@ public class MainActivity extends Activity {
     }
 
     private class SakuraBridge {
+        @JavascriptInterface public void syncOrderReminders(String ordersJson) {
+            OrderReminderScheduler.sync(MainActivity.this, ordersJson == null ? "[]" : ordersJson);
+        }
+
         @JavascriptInterface public void shareInvoiceJpg(String base64, String caption, String fileName) {
             runOnUiThread(() -> {
                 try {
