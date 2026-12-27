@@ -179,6 +179,8 @@ final class NativeBlePrinter {
                 if (status != BluetoothGatt.GATT_SUCCESS) {
                     writing = false;
                     MAIN.post(() -> listener.onError("فشل إرسال بيانات الطباعة (رمز " + status + ")"));
+                } else {
+                    onWriteComplete();
                 }
             }
         }, BluetoothDevice.TRANSPORT_LE);
