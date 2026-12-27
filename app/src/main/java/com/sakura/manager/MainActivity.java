@@ -1,6 +1,9 @@
 package com.sakura.manager;
 
 import android.app.Activity;
+import android.print.PrintManager;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintAttributes;
 import android.os.Build;
 import android.content.pm.PackageManager;
 import android.content.ContentValues;
@@ -28,6 +31,7 @@ public class MainActivity extends Activity {
     private static final int NOTIFICATION_PERMISSION_REQUEST = 4103;
     private static final int BLUETOOTH_PERMISSION_REQUEST = 4104;
     private NativeBlePrinter nativePrinter;
+    private WebView receiptPrintWebView;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -129,6 +133,39 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void printNativePrinter(String base64) {
             runOnUiThread(() -> nativePrinter.printBase64(base64));
+        }
+
+        @JavascriptInterface public void printReceiptHtml(String html) {
+            runOnUiThread(() -> {
+                try {
+                    if (html == null || html.trim().isEmpty()) throw new Exception("الفاتورة فارغة");
+                    if (receiptPrintWebView != null) {
+                        try { receiptPrintWebView.destroy(); } catch (Exception ignored) {}
+                        receiptPrintWebView = null;
+                    }
+                    receiptPrintWebView = new WebView(MainActivity.this);
+                    WebSettings printSettings = receiptPrintWebView.getSettings();
+                    printSettings.setJavaScriptEnabled(true);
+                    receiptPrintWebView.setWebViewClient(new WebViewClient() {
+                        @Override public void onPageFinished(WebView view, String url) {
+                            super.onPageFinished(view, url);
+                            view.postDelayed(() -> {
+                                try {
+                                    PrintManager printManager = (PrintManager) getSystemService(PRINT_SERVICE);
+                                    if (printManager == null) throw new Exception("خدمة الطباعة غير متاحة على الهاتف");
+                                    PrintDocumentAdapter adapter = view.createPrintDocumentAdapter("Sakura Receipt");
+                                    printManager.print("Sakura Receipt", adapter, new PrintAttributes.Builder().build());
+                                } catch (Exception e) {
+                                    Toast.makeText(MainActivity.this, "تعذر فتح نافذة الطباعة: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                                }
+                            }, 350);
+                        }
+                    });
+                    receiptPrintWebView.loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "تعذر تجهيز الفاتورة للطباعة: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
         }
 
         @JavascriptInterface public void syncOrderReminders(String ordersJson) {
@@ -271,6 +308,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         if (nativePrinter != null) nativePrinter.close();
+        if (receiptPrintWebView != null) { receiptPrintWebView.stopLoading(); receiptPrintWebView.destroy(); receiptPrintWebView = null; }
         super.onDestroy();
     }
 
