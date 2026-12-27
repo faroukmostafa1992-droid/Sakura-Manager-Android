@@ -208,7 +208,16 @@ function sakuraReceiptImage(o){
  return ctx.getImageData(0,0,width,height);
 }
 function sakuraBitmapPackets(img){
- const data=img.data,packets=[];for(let y=0;y<img.height;y++){const row=new Uint8Array(48);for(let x=0;x<384;x++){const k=(y*384+x)*4,lum=.299*data[k]+.587*data[k+1]+.114*data[k+2];if(lum<160)row[x>>3]|=1<<(7-(x&7))}packets.push(sakuraPacket(0xA2,row))}return packets;
+ const data=img.data,packets=[];
+ for(let y=0;y<img.height;y++){
+  const row=new Uint8Array(48);
+  for(let x=0;x<384;x++){
+   const k=(y*384+x)*4,lum=.299*data[k]+.587*data[k+1]+.114*data[k+2];
+   if(lum<160){const dx=383-x;row[dx>>3]|=1<<(7-(dx&7))}
+  }
+  packets.push(sakuraPacket(0xA2,row));
+ }
+ return packets;
 }
 async function sakuraPrintOrderBLE(o){
  if(!sakuraPrinterConnected){const ok=await connectSakuraPrinter();if(!ok)return}
