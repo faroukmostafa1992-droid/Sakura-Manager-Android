@@ -276,47 +276,43 @@ async function sakuraNativePrintOrder(o){
 
 function printInvoice(id){
  let o=db.orders.find(x=>x.id===id);if(!o)return;
- // In the Android app, send the receipt through the native SC03h printer
- // connection (paired Classic SPP first, BLE fallback). Keep browser printing
- // as a fallback for the standalone web version.
- if(window.SakuraAndroid && window.SakuraAndroid.connectNativePrinter){
-  if(sakuraPrinterConnected){sakuraNativePrintOrder(o);}
-  else{sakuraNativePendingOrder=o;window.SakuraAndroid.connectNativePrinter();}
+ const customer=o.customer||{};
+ const items=Array.isArray(o.items)?o.items:[];
+ const productTotal=Number(o.productTotal??items.reduce((sum,i)=>sum+Number(i.price||0)*Number(i.qty||0),0));
+ const shippingFee=Number(o.shipping||0);
+ const grandTotal=productTotal+shippingFee;
+ const rows=items.map(i=>`<tr><td class="name">${esc(i.name||'')}</td><td>${Number(i.qty||0)}</td><td>${money(i.price||0)}</td><td>${money(Number(i.price||0)*Number(i.qty||0))}</td></tr>`).join('');
+ const receiptHtml=`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+ @page{size:58mm auto;margin:2mm}
+ *{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#111;font-family:Tahoma,Arial,sans-serif;font-size:10px}
+ body{width:54mm;padding:1mm;line-height:1.5}.receipt{width:100%}
+ .center{text-align:center}.brand{font-size:17px;font-weight:800;letter-spacing:.5px}.sub{font-size:8px;letter-spacing:1px}
+ .rule{border-top:1px dashed #555;margin:7px 0}.meta{display:flex;justify-content:space-between;gap:5px}
+ .customer{line-height:1.8;overflow-wrap:anywhere}.customer b{display:block}
+ table{width:100%;border-collapse:collapse;table-layout:fixed;margin:7px 0}
+ th,td{border-bottom:1px dotted #888;padding:4px 2px;text-align:center;font-size:9px;overflow-wrap:anywhere}
+ th{font-weight:700}.name{text-align:right;width:42%}
+ .totals div{display:flex;justify-content:space-between;padding:3px 1px}.grand{border-top:1px solid #111;margin-top:4px;padding-top:6px!important;font-size:13px;font-weight:800}
+ .thanks{text-align:center;margin-top:10px;font-size:9px}
+ </style></head><body><main class="receipt">
+ <header class="center"><div class="brand">✿ SAKURA COSMETICS</div><div class="sub">KOREAN BEAUTY · EGYPT</div></header>
+ <div class="rule"></div>
+ <div class="meta"><b>فاتورة رقم: ${esc(o.number||o.id||'')}</b><span>${esc(o.date||'')}</span></div>
+ <div class="rule"></div>
+ <section class="customer"><b>بيانات العميل</b>${esc(customer.name||o.name||'')}<br>${esc(customer.phone||o.phone||'')}<br>${esc(customer.gov||o.gov||'')}<br>${esc(customer.address||o.address||'')}</section>
+ <table><thead><tr><th class="name">المنتج</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>
+ <section class="totals"><div><span>إجمالي المنتجات</span><b>${money(productTotal)}</b></div><div><span>الشحن</span><b>${money(shippingFee)}</b></div><div class="grand"><span>الإجمالي المستحق</span><b>${money(grandTotal)}</b></div></section>
+ <div class="rule"></div><footer class="thanks">شكرًا لاختيارك ساكورا 🌸<br>Beauty, softly.</footer>
+ </main></body></html>`;
+ if(window.SakuraAndroid && window.SakuraAndroid.printReceiptHtml){
+  window.SakuraAndroid.printReceiptHtml(receiptHtml);
   return;
  }
- let rows=o.items.map(i=>`<div class="item"><div class="itemname">${esc(i.name)}</div><div class="itemmeta"><span>${i.qty} × ${money(i.price)}</span><b>${money(i.price*i.qty)}</b></div></div>`).join('');
  let w=window.open('','_blank','width=420,height=720');
  if(!w){toast('Allow popups to print receipt');return;}
- w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sakura Receipt ${esc(o.number)}</title><style>
- @page{size:58mm auto;margin:2mm}
- *{box-sizing:border-box}
- html,body{width:54mm;margin:0;padding:0;background:#fff;color:#111;font-family:Arial,sans-serif;font-size:11px}
- body{padding:1mm 0;line-height:1.35}
- .receipt{width:54mm;margin:0 auto}
- .head{text-align:center;padding:2mm 0 3mm;border-bottom:1px dashed #555}
- .logo{font-size:18px;font-weight:800;letter-spacing:1px}
- .sub{font-size:9px;letter-spacing:1.2px;margin-top:1mm}
- .order{display:flex;justify-content:space-between;gap:2mm;padding:2.5mm 0;border-bottom:1px dashed #777;font-size:10px}
- .customer{padding:2.5mm 0;border-bottom:1px dashed #777;overflow-wrap:anywhere}
- .customer strong{display:block;margin-bottom:1mm}
- .item{padding:2mm 0;border-bottom:1px dotted #aaa}
- .itemname{font-weight:700;overflow-wrap:anywhere}
- .itemmeta{display:flex;justify-content:space-between;gap:2mm;margin-top:1mm;font-size:10px}
- .totals{padding:2mm 0}
- .line{display:flex;justify-content:space-between;gap:2mm;padding:1mm 0}
- .grand{border-top:1px solid #111;margin-top:1mm;padding-top:2mm;font-size:14px;font-weight:800}
- .foot{text-align:center;border-top:1px dashed #777;padding:3mm 0 1mm;margin-top:2mm;font-size:10px}
- @media print{html,body{width:54mm!important;margin:0!important;padding:0!important}.receipt{width:54mm!important}button{display:none}}
- </style></head><body><main class="receipt">
- <header class="head"><div class="logo">✿ SAKURA COSMETICS</div><div class="sub">KOREAN BEAUTY · EGYPT</div></header>
- <div class="order"><b>ORDER ${esc(o.number)}</b><span>${new Date(o.date).toLocaleDateString('en-GB')}</span></div>
- <section class="customer"><strong>Customer</strong>${esc(o.customer.name)}<br>${esc(o.customer.phone||'')}<br>${esc(o.customer.gov||'')}<br>${esc(o.customer.address||'')}</section>
- <section class="items">${rows}</section>
- <section class="totals"><div class="line"><span>Products</span><b>${money(o.productTotal)}</b></div><div class="line"><span>Shipping</span><b>${money(o.shipping)}</b></div><div class="line grand"><span>TOTAL DUE</span><b>${money(o.productTotal+o.shipping)}</b></div></section>
- <footer class="foot">Thank you for choosing Sakura ✿<br>Beauty, softly.</footer>
- </main><script>window.onload=()=>{setTimeout(()=>window.print(),250)};<\/script></body></html>`);
- w.document.close();
+ w.document.open();w.document.write(receiptHtml+`<script>window.onload=()=>setTimeout(()=>window.print(),250);<\\/script>`);w.document.close();
 }
+
 function inventoryPage(){let low=db.products.filter(p=>Number(p.stock)<=2);return `<div class="section-head"><div><h2>Inventory</h2><p>Sale prices, stock, costs and supply tracking</p></div><button class="btn" onclick="stockForm()">＋ Stock adjustment</button></div>${low.length?`<div class="panel" style="border-color:#edc3c8;background:#fff7f7"><strong style="color:#b45b66">⚠ تنبيه مخزون منخفض</strong>${low.map(p=>`<p style="margin:7px 0">${esc(p.name)} · ${esc(p.size)}: متبقي ${p.stock} فقط</p>`).join('')}</div>`:''}<div class="panel tablewrap"><table><thead><tr><th>Product</th><th>Sale price</th><th>Stock</th><th>Cost / unit</th><th>Inventory value</th><th>Alert</th></tr></thead><tbody>${db.products.map(p=>`<tr><td>${esc(p.name)}<small> · ${esc(p.size)}</small></td><td>${money(p.price)}</td><td><strong>${p.stock}</strong></td><td>${money(p.cost)}</td><td>${money(p.stock*p.cost)}</td><td>${Number(p.stock)<=2?'<span class="badge" style="background:#fde7e8;color:#a43d4c">آخر قطعتين</span>':'—'}</td></tr>`).join('')}</tbody></table></div><div class="panel"><h3>Movement & supply history</h3><div class="tablewrap"><table><thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Qty</th><th>Supply status</th><th>Ref</th></tr></thead><tbody>${db.moves.slice().reverse().map(m=>`<tr><td>${new Date(m.date).toLocaleString()}</td><td>${esc(m.product)}</td><td>${esc(m.type)}</td><td>${m.qty}</td><td>${m.type==='New supply'?(m.supplyStatus==='Received'?'<span class="badge">مستلم</span>':`<button class="btn small" onclick="receiveSupply('${m.id}')">تأكيد الاستلام</button>`):'—'}</td><td>${esc(m.order||'')}</td></tr>`).join('')||'<tr><td colspan="6">No movements</td></tr>'}</tbody></table></div></div>`}
 function receiveSupply(id){let m=db.moves.find(x=>x.id===id&&x.type==='New supply');if(!m||m.supplyStatus==='Received')return toast('هذا التوريد تم استلامه بالفعل');let p=db.products.find(x=>x.id===m.productId)||db.products.find(x=>x.name===m.product);if(!p)return toast('المنتج غير موجود');p.stock+=Number(m.qty||0);m.supplyStatus='Received';m.receivedAt=new Date().toISOString();db.moves.push({id:'mv'+Date.now(),date:new Date().toISOString(),product:p.name,type:'Supply received',qty:Number(m.qty||0),note:'Received from pending supply'});save();render();toast('تم استلام التوريد وإضافة الكمية للمخزون') }
 function stockForm(){openModal(`<h2>Stock movement</h2><form id="sf"><div class="formgrid"><div class="field"><label>Product</label><select name="product">${db.products.map(p=>`<option value="${p.id}">${esc(p.name)} — ${p.stock}</option>`).join('')}</select></div><div class="field"><label>Movement / Supply status</label><select name="type"><option value="Add stock">Add stock now</option><option value="New supply">New supply · pending receipt</option><option value="Reduce stock">Reduce stock</option><option value="Damaged / expired">Damaged / expired</option><option value="Correction">Stock correction</option></select></div><div class="field"><label>Quantity (for correction: final quantity)</label><input type="number" name="qty" min="0" required></div><div class="field"><label>Notes</label><input name="note"></div></div><p class="muted">التوريد الجديد لا يضاف للمخزون إلا بعد الضغط على «تأكيد الاستلام».</p><button class="btn" style="margin-top:12px">Save movement</button></form>`);document.getElementById('sf').onsubmit=e=>{e.preventDefault();let f=e.target,p=db.products.find(x=>x.id===f.elements.namedItem("product").value),type=f.elements.namedItem("type").value,q=+f.elements.namedItem("qty").value,note=f.elements.namedItem("note").value;if(type==='New supply'){db.moves.push({id:'mv'+Date.now(),date:new Date().toISOString(),product:p.name,productId:p.id,type,qty:q,note,supplyStatus:'Pending'});save();closeModal();render();toast('تم تسجيل التوريد كجديد دون إضافة المخزون');return}let delta=type==='Add stock'?q:type==='Correction'?q-p.stock:-q;if(type==='Damaged / expired')delta=-q;if(p.stock+delta<0)return toast('Stock cannot go below zero');p.stock+=delta;db.moves.push({id:'mv'+Date.now(),date:new Date().toISOString(),product:p.name,productId:p.id,type,qty:delta,note});save();closeModal();render()}}
