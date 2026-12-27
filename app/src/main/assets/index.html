@@ -204,7 +204,17 @@ function sakuraReceiptImage(o){
  const measure=document.createElement('canvas').getContext('2d');let height=18;
  for(const r of rows){measure.font=(r.bold?'bold ':'')+r.size+'px Tahoma, Arial, sans-serif';r.lines=sakuraWrapText(measure,r.text,content);height+=r.lines.length*(r.size+5)+r.gap}
  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.fillStyle='#000';let y=12;
- for(const r of rows){ctx.font=(r.bold?'bold ':'')+r.size+'px Tahoma, Arial, sans-serif';ctx.textAlign=r.align;ctx.direction='rtl';const x=r.align==='center'?width/2:(r.align==='left'?margin:width-margin);for(const line of r.lines){y+=r.size+3;ctx.fillText(line,x,y,content)}y+=r.gap}
+ for(const r of rows){
+  ctx.font=(r.bold?'bold ':'')+r.size+'px Tahoma, Arial, sans-serif';
+  ctx.textAlign=r.align;
+  const x=r.align==='center'?width/2:(r.align==='left'?margin:width-margin);
+  for(const line of r.lines){
+   ctx.direction=/[\\u0600-\\u06FF]/.test(line)?'rtl':'ltr';
+   y+=r.size+3;
+   ctx.fillText(line,x,y,content);
+  }
+  y+=r.gap;
+ }
  return ctx.getImageData(0,0,width,height);
 }
 function sakuraBitmapPackets(img){
@@ -213,7 +223,7 @@ function sakuraBitmapPackets(img){
   const row=new Uint8Array(48);
   for(let x=0;x<384;x++){
    const k=(y*384+x)*4,lum=.299*data[k]+.587*data[k+1]+.114*data[k+2];
-   if(lum<160){const dx=383-x;row[dx>>3]|=1<<(7-(dx&7))}
+   if(lum<160)row[x>>3]|=1<<(7-(x&7));
   }
   packets.push(sakuraPacket(0xA2,row));
  }
