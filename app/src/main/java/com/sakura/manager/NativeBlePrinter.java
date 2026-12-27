@@ -136,6 +136,9 @@ final class NativeBlePrinter {
             closeClassic();
             BluetoothSocket socket = null;
             try {
+                BluetoothManager manager = (BluetoothManager) activity.getSystemService(Activity.BLUETOOTH_SERVICE);
+                BluetoothAdapter adapter = manager == null ? null : manager.getAdapter();
+                if (adapter != null) adapter.cancelDiscovery();
                 try {
                     socket = device.createRfcommSocketToServiceRecord(SPP_UUID);
                     socket.connect();
