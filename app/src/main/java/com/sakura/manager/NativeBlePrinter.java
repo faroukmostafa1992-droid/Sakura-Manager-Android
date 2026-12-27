@@ -11,6 +11,7 @@ import android.bluetooth.BluetoothGattCharacteristic;
 import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
+import android.bluetooth.BluetoothSocket;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanResult;
@@ -24,6 +25,8 @@ import android.webkit.WebView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.io.IOException;
+import java.io.OutputStream;
 
 @SuppressWarnings("MissingPermission")
 final class NativeBlePrinter {
@@ -35,6 +38,9 @@ final class NativeBlePrinter {
     }
 
     private static final UUID SERVICE = UUID.fromString("0000ae30-0000-1000-8000-00805f9b34fb");
+    private static final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
+    private static final String PRINTER_ADDRESS = "17:1D:FD:71:AA:AA";
+    private static final String PRINTER_NAME = "SC03h-1D17";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private final Activity activity;
     private final Listener listener;
@@ -42,6 +48,9 @@ final class NativeBlePrinter {
     private ScanCallback scanCallback;
     private BluetoothGatt gatt;
     private BluetoothGattCharacteristic writer;
+    private BluetoothSocket classicSocket;
+    private OutputStream classicOutput;
+    private volatile boolean classicConnected = false;
     private boolean scanning = false;
     private boolean writing = false;
     private final List<BluetoothDevice> devices = new ArrayList<>();
@@ -62,9 +71,16 @@ final class NativeBlePrinter {
             listener.onError("فعّل Bluetooth في الهاتف أولاً");
             return;
         }
+        // Prefer the paired SC03h Classic SPP connection used by Sakura Manager 1.0.19.
+        BluetoothDevice pairedPrinter = findPairedPrinter(adapter);
+        if (pairedPrinter != null) {
+            connectClassic(pairedPrinter);
+            return;
+        }
+        listener.onStatus("لم أجد SC03h مقترنة بالهاتف. جاري البحث عن الطابعة عبر BLE...");
         scanner = adapter.getBluetoothLeScanner();
         if (scanner == null) {
-            listener.onError("تعذر بدء البحث عن أجهزة Bluetooth");
+            listener.onError("لم أجد الطابعة المقترنة. اقترن بـ SC03h-1D17 من إعدادات Bluetooth ثم أعد المحاولة.");
             return;
         }
         devices.clear();
@@ -97,6 +113,87 @@ final class NativeBlePrinter {
             scanning = false;
             listener.onError("تعذر البحث: " + e.getMessage());
         }
+    }
+
+    private BluetoothDevice findPairedPrinter(BluetoothAdapter adapter) {
+        try {
+            for (BluetoothDevice device : adapter.getBondedDevices()) {
+                String address = device.getAddress();
+                String name = device.getName();
+                if (PRINTER_ADDRESS.equalsIgnoreCase(address)
+                        || PRINTER_NAME.equalsIgnoreCase(name)
+                        || (name != null && name.toLowerCase().contains("sc03h"))) return device;
+            }
+        } catch (Exception e) {
+            MAIN.post(() -> listener.onError("تعذر قراءة أجهزة Bluetooth المقترنة: " + e.getMessage()));
+        }
+        return null;
+    }
+
+    private void connectClassic(BluetoothDevice device) {
+        listener.onStatus("جاري الاتصال بـ " + (device.getName() == null ? PRINTER_NAME : device.getName()) + " عبر Bluetooth Classic SPP...");
+        new Thread(() -> {
+            closeClassic();
+            BluetoothSocket socket = null;
+            try {
+                try {
+                    socket = device.createRfcommSocketToServiceRecord(SPP_UUID);
+                    socket.connect();
+                } catch (IOException secureFailure) {
+                    if (socket != null) try { socket.close(); } catch (IOException ignored) {}
+                    socket = device.createInsecureRfcommSocketToServiceRecord(SPP_UUID);
+                    socket.connect();
+                }
+                classicSocket = socket;
+                classicOutput = socket.getOutputStream();
+                classicConnected = true;
+                MAIN.post(() -> listener.onConnected("تم الاتصال بـ " + (device.getName() == null ? PRINTER_NAME : device.getName()) + " عبر Bluetooth Classic SPP"));
+            } catch (Exception e) {
+                if (socket != null) try { socket.close(); } catch (IOException ignored) {}
+                classicConnected = false;
+                classicSocket = null;
+                classicOutput = null;
+                String reason = e.getMessage() == null ? "تعذر إنشاء اتصال SPP" : e.getMessage();
+                MAIN.post(() -> listener.onError("فشل اتصال SPP بالطابعة. تأكد أنها مقترنة وغير متصلة بتطبيق iPrint. " + reason));
+            }
+        }, "Sakura-SPP-Connect").start();
+    }
+
+    private void closeClassic() {
+        classicConnected = false;
+        try { if (classicOutput != null) classicOutput.close(); } catch (Exception ignored) {}
+        try { if (classicSocket != null) classicSocket.close(); } catch (Exception ignored) {}
+        classicOutput = null;
+        classicSocket = null;
+    }
+
+    private void printClassic(byte[] bytes) {
+        if (!classicConnected || classicOutput == null) {
+            listener.onError("اتصل بالطابعة أولاً عبر Bluetooth Classic");
+            return;
+        }
+        if (writing) {
+            listener.onError("هناك عملية طباعة جارية بالفعل");
+            return;
+        }
+        writing = true;
+        new Thread(() -> {
+            try {
+                for (int offset = 0; offset < bytes.length; offset += 180) {
+                    int count = Math.min(180, bytes.length - offset);
+                    classicOutput.write(bytes, offset, count);
+                    classicOutput.flush();
+                    if (offset + count < bytes.length) Thread.sleep(18);
+                }
+                Thread.sleep(3200);
+                writing = false;
+                MAIN.post(listener::onPrinted);
+            } catch (Exception e) {
+                writing = false;
+                closeClassic();
+                MAIN.post(() -> listener.onError("انقطع اتصال الطابعة أثناء الطباعة: " + (e.getMessage() == null ? "خطأ SPP" : e.getMessage())));
+            }
+        }, "Sakura-SPP-Print").start();
     }
 
     private boolean hasPermissions() {
@@ -195,6 +292,13 @@ final class NativeBlePrinter {
     }
 
     void printBase64(String base64) {
+        byte[] bytes;
+        try { bytes = Base64.decode(base64, Base64.DEFAULT); }
+        catch (Exception e) { listener.onError("بيانات الفاتورة غير صالحة"); return; }
+        if (classicConnected) {
+            printClassic(bytes);
+            return;
+        }
         if (gatt == null || writer == null) {
             listener.onError("اتصل بالطابعة أولاً");
             return;
@@ -203,9 +307,6 @@ final class NativeBlePrinter {
             listener.onError("هناك عملية طباعة جارية بالفعل");
             return;
         }
-        byte[] bytes;
-        try { bytes = Base64.decode(base64, Base64.DEFAULT); }
-        catch (Exception e) { listener.onError("بيانات الفاتورة غير صالحة"); return; }
         writing = true;
         writeChunk(bytes, 0);
     }
@@ -260,5 +361,6 @@ final class NativeBlePrinter {
     void close() {
         stopScan();
         closeGatt();
+        closeClassic();
     }
 }
