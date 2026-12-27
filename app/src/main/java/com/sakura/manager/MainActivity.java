@@ -26,6 +26,8 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private static final int FILE_PICKER = 4102;
     private static final int NOTIFICATION_PERMISSION_REQUEST = 4103;
+    private static final int BLUETOOTH_PERMISSION_REQUEST = 4104;
+    private NativeBlePrinter nativePrinter;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -41,6 +43,13 @@ public class MainActivity extends Activity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
         settings.setSupportZoom(false);
+        nativePrinter = new NativeBlePrinter(this, new NativeBlePrinter.Listener() {
+            private void js(String script) { runOnUiThread(() -> webView.evaluateJavascript(script, null)); }
+            @Override public void onStatus(String message) { js("window.onSakuraNativePrinterStatus && window.onSakuraNativePrinterStatus(" + org.json.JSONObject.quote(message) + ")"); }
+            @Override public void onConnected(String name) { js("window.onSakuraNativePrinterConnected && window.onSakuraNativePrinterConnected(" + org.json.JSONObject.quote(name) + ")"); }
+            @Override public void onError(String message) { js("window.onSakuraNativePrinterError && window.onSakuraNativePrinterError(" + org.json.JSONObject.quote(message) + ")"); }
+            @Override public void onPrinted() { js("window.onSakuraNativePrinterPrinted && window.onSakuraNativePrinterPrinted()"); }
+        });
         webView.addJavascriptInterface(new SakuraBridge(), "SakuraAndroid");
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
@@ -104,6 +113,24 @@ public class MainActivity extends Activity {
     }
 
     private class SakuraBridge {
+        @JavascriptInterface public void connectNativePrinter() {
+            runOnUiThread(() -> {
+                String[] permissions = Build.VERSION.SDK_INT >= 31
+                        ? new String[]{android.Manifest.permission.BLUETOOTH_SCAN, android.Manifest.permission.BLUETOOTH_CONNECT}
+                        : new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION};
+                boolean granted = true;
+                for (String permission : permissions) {
+                    if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) granted = false;
+                }
+                if (!granted) requestPermissions(permissions, BLUETOOTH_PERMISSION_REQUEST);
+                else nativePrinter.connect();
+            });
+        }
+
+        @JavascriptInterface public void printNativePrinter(String base64) {
+            runOnUiThread(() -> nativePrinter.printBase64(base64));
+        }
+
         @JavascriptInterface public void syncOrderReminders(String ordersJson) {
             OrderReminderScheduler.sync(MainActivity.this, ordersJson == null ? "[]" : ordersJson);
         }
@@ -230,6 +257,21 @@ public class MainActivity extends Activity {
                 }
             });
         }
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == BLUETOOTH_PERMISSION_REQUEST) {
+            boolean granted = grantResults.length > 0;
+            for (int result : grantResults) granted &= result == PackageManager.PERMISSION_GRANTED;
+            if (granted) nativePrinter.connect();
+            else Toast.makeText(this, "يلزم السماح بصلاحيات Bluetooth لاستخدام الطابعة", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override protected void onDestroy() {
+        if (nativePrinter != null) nativePrinter.close();
+        super.onDestroy();
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
