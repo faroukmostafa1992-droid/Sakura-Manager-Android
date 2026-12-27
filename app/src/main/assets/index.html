@@ -274,74 +274,39 @@ async function sakuraNativePrintOrder(o){
  }catch(err){console.error('Native SC03h print error',err);sakuraPrinterToast('فشلت الطباعة: '+(err.message||'خطأ غير معروف'))}
 }
 
-async function printInvoice(id){
- const o=db.orders.find(x=>x.id===id);if(!o)return;
- const itemRows=(o.items||[]).map(i=>{
-  const qty=Number(i.qty||0),price=Number(i.price||0),total=qty*price;
-  return `<div class="product">
-   <div class="product-name">${esc(i.name||'')}${i.size?' · '+esc(i.size):''}</div>
-   <div class="product-values"><span>${qty} × ${money(price)}</span><b>${money(total)}</b></div>
-  </div>`;
- }).join('');
- const subtotal=Number(o.productTotal||0),shipping=Number(o.shipping||0),grand=subtotal+shipping;
- const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
- <meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(o.number||'Sakura receipt')}</title>
- <style>
+function printInvoice(id){
+ let o=db.orders.find(x=>x.id===id);if(!o)return;
+ let rows=o.items.map(i=>`<div class="item"><div class="itemname">${esc(i.name)}</div><div class="itemmeta"><span>${i.qty} × ${money(i.price)}</span><b>${money(i.price*i.qty)}</b></div></div>`).join('');
+ let w=window.open('','_blank','width=420,height=720');
+ if(!w){toast('Allow popups to print receipt');return;}
+ w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sakura Receipt ${esc(o.number)}</title><style>
  @page{size:58mm auto;margin:2mm}
  *{box-sizing:border-box}
- html,body{width:54mm;max-width:54mm;margin:0;padding:0;background:#fff;color:#111;font-family:Arial,Tahoma,sans-serif;font-size:10px}
- body{padding:1mm}
- .brand-head{display:flex;align-items:center;justify-content:space-between;gap:3px;padding:2px 0 7px;border-bottom:1px solid #222}
- .brand{font-family:Georgia,serif;font-size:20px;font-weight:bold;color:#9b496c;letter-spacing:.5px;white-space:nowrap}
- .flower{font-size:20px;color:#c36c8d}
- .brand-sub{text-align:center;font-size:7px;letter-spacing:1.4px;margin-top:2px}
- .tag{font-size:8px;font-weight:bold;text-align:center;border:1px solid #bbb;border-radius:15px;padding:6px 5px;min-width:24mm}
- .order-meta{display:flex;justify-content:space-between;gap:4px;margin:9px 0;font-size:11px;font-weight:bold}
- .divider{border-top:1px dashed #555;margin:7px 0}
- .customer{border:1px solid #999;border-radius:7px;padding:7px;margin:7px 0 9px;line-height:1.7;overflow-wrap:anywhere}
- .customer-title{font-weight:bold;margin-bottom:3px}
- .customer-line{overflow-wrap:anywhere}
- .items-head{display:grid;grid-template-columns:minmax(0,1fr) 10mm 12mm;gap:2px;font-weight:bold;background:#eee;padding:5px 3px;border-bottom:1px solid #555}
- .product{padding:6px 3px;border-bottom:1px dotted #888}
- .product-name{font-weight:bold;overflow-wrap:anywhere;line-height:1.4}
- .product-values{display:flex;justify-content:space-between;gap:4px;margin-top:3px;font-size:9px}
- .totals{margin-top:8px}
- .total-row{display:flex;justify-content:space-between;gap:4px;margin:7px 2px;font-size:10px}
- .grand{font-size:13px;font-weight:bold;border-top:1px solid #222;padding-top:7px;color:#9b496c}
- .thanks{text-align:center;margin:14px 0 5px;font-family:Georgia,serif;font-size:11px;color:#9b496c;line-height:1.5}
- @media print{html,body{width:54mm!important;max-width:54mm!important;margin:0!important;padding:0!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
- </style></head><body>
- <header class="brand-head">
-  <div><div class="brand">SAKURA <span class="flower">✿</span></div><div class="brand-sub">COSMETICS · KOREAN BEAUTY</div></div>
-  <div class="tag">ORDER<br>RECEIPT</div>
- </header>
- <div class="order-meta"><strong>${esc(o.number||'')}</strong><span>${new Date(o.date).toLocaleDateString('en-GB')}</span></div>
- <div class="divider"></div>
- <section class="customer">
-  <div class="customer-title">Customer details</div>
-  <div class="customer-line">${esc(o.customer?.name||'')}</div>
-  <div class="customer-line">${esc(o.customer?.phone||'')}</div>
-  <div class="customer-line">${esc(o.customer?.gov||o.customer?.governorate||'')}</div>
-  <div class="customer-line">${esc(o.customer?.address||'')}</div>
- </section>
- <div class="items-head"><span>Product</span><span style="text-align:center">Qty</span><span style="text-align:left">Total</span></div>
- ${itemRows}
- <section class="totals">
-  <div class="total-row"><span>Products subtotal</span><b>${money(subtotal)}</b></div>
-  <div class="total-row"><span>Shipping</span><b>${money(shipping)}</b></div>
-  <div class="total-row grand"><span>Total due</span><b>${money(grand)}</b></div>
- </section>
- <div class="thanks">✿ Thank you for choosing Sakura<br>Beauty, softly.</div>
- <script>window.onload=()=>setTimeout(()=>window.print(),500)<\/script>
- </body></html>`;
- if(window.SakuraAndroid && window.SakuraAndroid.printReceiptHtml){
-  window.SakuraAndroid.printReceiptHtml(html);
-  return;
- }
- if(window.isSecureContext&&navigator.bluetooth){await sakuraPrintOrderBLE(o);return;}
- const w=window.open('','_blank');
- if(!w){toast('اسمح بفتح النوافذ المنبثقة لطباعة الفاتورة');return;}
- w.document.write(html);
+ html,body{width:54mm;margin:0;padding:0;background:#fff;color:#111;font-family:Arial,sans-serif;font-size:11px}
+ body{padding:1mm 0;line-height:1.35}
+ .receipt{width:54mm;margin:0 auto}
+ .head{text-align:center;padding:2mm 0 3mm;border-bottom:1px dashed #555}
+ .logo{font-size:18px;font-weight:800;letter-spacing:1px}
+ .sub{font-size:9px;letter-spacing:1.2px;margin-top:1mm}
+ .order{display:flex;justify-content:space-between;gap:2mm;padding:2.5mm 0;border-bottom:1px dashed #777;font-size:10px}
+ .customer{padding:2.5mm 0;border-bottom:1px dashed #777;overflow-wrap:anywhere}
+ .customer strong{display:block;margin-bottom:1mm}
+ .item{padding:2mm 0;border-bottom:1px dotted #aaa}
+ .itemname{font-weight:700;overflow-wrap:anywhere}
+ .itemmeta{display:flex;justify-content:space-between;gap:2mm;margin-top:1mm;font-size:10px}
+ .totals{padding:2mm 0}
+ .line{display:flex;justify-content:space-between;gap:2mm;padding:1mm 0}
+ .grand{border-top:1px solid #111;margin-top:1mm;padding-top:2mm;font-size:14px;font-weight:800}
+ .foot{text-align:center;border-top:1px dashed #777;padding:3mm 0 1mm;margin-top:2mm;font-size:10px}
+ @media print{html,body{width:54mm!important;margin:0!important;padding:0!important}.receipt{width:54mm!important}button{display:none}}
+ </style></head><body><main class="receipt">
+ <header class="head"><div class="logo">✿ SAKURA COSMETICS</div><div class="sub">KOREAN BEAUTY · EGYPT</div></header>
+ <div class="order"><b>ORDER ${esc(o.number)}</b><span>${new Date(o.date).toLocaleDateString('en-GB')}</span></div>
+ <section class="customer"><strong>Customer</strong>${esc(o.customer.name)}<br>${esc(o.customer.phone||'')}<br>${esc(o.customer.gov||'')}<br>${esc(o.customer.address||'')}</section>
+ <section class="items">${rows}</section>
+ <section class="totals"><div class="line"><span>Products</span><b>${money(o.productTotal)}</b></div><div class="line"><span>Shipping</span><b>${money(o.shipping)}</b></div><div class="line grand"><span>TOTAL DUE</span><b>${money(o.productTotal+o.shipping)}</b></div></section>
+ <footer class="foot">Thank you for choosing Sakura ✿<br>Beauty, softly.</footer>
+ </main><script>window.onload=()=>{setTimeout(()=>window.print(),250)};<\/script></body></html>`);
  w.document.close();
 }
 function inventoryPage(){let low=db.products.filter(p=>Number(p.stock)<=2);return `<div class="section-head"><div><h2>Inventory</h2><p>Sale prices, stock, costs and supply tracking</p></div><button class="btn" onclick="stockForm()">＋ Stock adjustment</button></div>${low.length?`<div class="panel" style="border-color:#edc3c8;background:#fff7f7"><strong style="color:#b45b66">⚠ تنبيه مخزون منخفض</strong>${low.map(p=>`<p style="margin:7px 0">${esc(p.name)} · ${esc(p.size)}: متبقي ${p.stock} فقط</p>`).join('')}</div>`:''}<div class="panel tablewrap"><table><thead><tr><th>Product</th><th>Sale price</th><th>Stock</th><th>Cost / unit</th><th>Inventory value</th><th>Alert</th></tr></thead><tbody>${db.products.map(p=>`<tr><td>${esc(p.name)}<small> · ${esc(p.size)}</small></td><td>${money(p.price)}</td><td><strong>${p.stock}</strong></td><td>${money(p.cost)}</td><td>${money(p.stock*p.cost)}</td><td>${Number(p.stock)<=2?'<span class="badge" style="background:#fde7e8;color:#a43d4c">آخر قطعتين</span>':'—'}</td></tr>`).join('')}</tbody></table></div><div class="panel"><h3>Movement & supply history</h3><div class="tablewrap"><table><thead><tr><th>Date</th><th>Product</th><th>Type</th><th>Qty</th><th>Supply status</th><th>Ref</th></tr></thead><tbody>${db.moves.slice().reverse().map(m=>`<tr><td>${new Date(m.date).toLocaleString()}</td><td>${esc(m.product)}</td><td>${esc(m.type)}</td><td>${m.qty}</td><td>${m.type==='New supply'?(m.supplyStatus==='Received'?'<span class="badge">مستلم</span>':`<button class="btn small" onclick="receiveSupply('${m.id}')">تأكيد الاستلام</button>`):'—'}</td><td>${esc(m.order||'')}</td></tr>`).join('')||'<tr><td colspan="6">No movements</td></tr>'}</tbody></table></div></div>`}
