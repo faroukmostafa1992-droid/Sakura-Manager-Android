@@ -191,7 +191,9 @@ async function sakuraBleWritePackets(packets){
 
 function sakuraWrapText(ctx,text,maxWidth){const words=String(text??'').split(/\s+/),lines=[];let line='';for(const word of words){const t=line?line+' '+word:word;if(line&&ctx.measureText(t).width>maxWidth){lines.push(line);line=word}else line=t}if(line)lines.push(line);return lines}
 function sakuraReceiptImage(o){
- const width=384,margin=16,content=width-margin*2,rows=[];
+ // SC03h is a 384-dot printer. Render at 2x first, then downsample cleanly
+ // to the printer's native width to preserve Arabic and Latin glyph edges.
+ const width=384,scale=2,hiWidth=width*scale,margin=16,content=(width-margin*2)*scale,rows=[];
  const add=(text,size=17,bold=false,align='right',gap=5)=>rows.push({text:String(text??''),size,bold,align,gap});
  add('SAKURA COSMETICS',25,true,'center',2);add('KOREAN BEAUTY · EGYPT',12,false,'center',10);add('ORDER RECEIPT',17,true,'center',7);
  add('Order: '+(o.number||''),17,true,'right',4);add('Date: '+new Date(o.date).toLocaleDateString('en-GB'),15,false,'right',8);
@@ -201,29 +203,42 @@ function sakuraReceiptImage(o){
  add('--------------------------------',13,false,'center',5);add('Products subtotal: '+money(Number(o.productTotal||0)),16,true,'right',4);
  add('Shipping: '+money(Number(o.shipping||0)),16,false,'right',5);add('TOTAL DUE: '+money(Number(o.productTotal||0)+Number(o.shipping||0)),20,true,'right',10);
  add('Thank you for choosing Sakura',16,true,'center',2);add('Beauty, softly.',15,false,'center',10);
- const measure=document.createElement('canvas').getContext('2d');let height=18;
- for(const r of rows){measure.font=(r.bold?'bold ':'')+r.size+'px Tahoma, Arial, sans-serif';r.lines=sakuraWrapText(measure,r.text,content);height+=r.lines.length*(r.size+5)+r.gap}
- const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,width,height);ctx.fillStyle='#000';let y=12;
+ const measure=document.createElement('canvas').getContext('2d');let hiHeight=36;
+ for(const r of rows){measure.font=(r.bold?'bold ':'')+(r.size*scale)+'px Arial, Tahoma, sans-serif';r.lines=sakuraWrapText(measure,r.text,content);hiHeight+=r.lines.length*((r.size+5)*scale)+r.gap*scale}
+ const hi=document.createElement('canvas');hi.width=hiWidth;hi.height=hiHeight;
+ const hctx=hi.getContext('2d');hctx.fillStyle='#fff';hctx.fillRect(0,0,hiWidth,hiHeight);hctx.fillStyle='#000';let y=24;
  for(const r of rows){
-  ctx.font=(r.bold?'bold ':'')+r.size+'px Tahoma, Arial, sans-serif';
-  ctx.textAlign=r.align;
-  const x=r.align==='center'?width/2:(r.align==='left'?margin:width-margin);
+  hctx.font=(r.bold?'bold ':'')+(r.size*scale)+'px Arial, Tahoma, sans-serif';
+  hctx.textAlign=r.align;
+  const x=r.align==='center'?hiWidth/2:(r.align==='left'?margin*scale:hiWidth-margin*scale);
   for(const line of r.lines){
-   ctx.direction=/[\\u0600-\\u06FF]/.test(line)?'rtl':'ltr';
-   y+=r.size+3;
-   ctx.fillText(line,x,y,content);
+   hctx.direction=/[\\u0600-\\u06FF]/.test(line)?'rtl':'ltr';
+   y+=(r.size+3)*scale;
+   hctx.fillText(line,x,y,content);
   }
-  y+=r.gap;
+  y+=r.gap*scale;
  }
- return ctx.getImageData(0,0,width,height);
+ const out=document.createElement('canvas');out.width=width;out.height=Math.ceil(hiHeight/scale);
+ const octx=out.getContext('2d');octx.imageSmoothingEnabled=true;octx.imageSmoothingQuality='high';
+ octx.fillStyle='#fff';octx.fillRect(0,0,width,out.height);octx.drawImage(hi,0,0,width,out.height);
+ return octx.getImageData(0,0,width,out.height);
 }
 function sakuraBitmapPackets(img){
- const data=img.data,packets=[];
- for(let y=0;y<img.height;y++){
+ const width=384,height=img.height,data=img.data,gray=new Float32Array(width*height),packets=[];
+ for(let i=0;i<gray.length;i++)gray[i]=.299*data[i*4]+.587*data[i*4+1]+.114*data[i*4+2];
+ // Floyd-Steinberg grayscale dithering keeps thin Arabic/English strokes legible
+ // on the printer's 1-bit thermal head.
+ for(let y=0;y<height;y++){
   const row=new Uint8Array(48);
-  for(let x=0;x<384;x++){
-   const k=(y*384+x)*4,lum=.299*data[k]+.587*data[k+1]+.114*data[k+2];
-   if(lum<160)row[x>>3]|=1<<(7-(x&7));
+  for(let x=0;x<width;x++){
+   const i=y*width+x,old=Math.max(0,Math.min(255,gray[i])),next=old<168?0:255,err=old-next;
+   if(next===0)row[x>>3]|=1<<(7-(x&7));
+   if(x+1<width)gray[i+1]+=err*7/16;
+   if(y+1<height){
+    if(x>0)gray[i+width-1]+=err*3/16;
+    gray[i+width]+=err*5/16;
+    if(x+1<width)gray[i+width+1]+=err/16;
+   }
   }
   packets.push(sakuraPacket(0xA2,row));
  }
