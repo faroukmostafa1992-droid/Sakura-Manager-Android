@@ -276,6 +276,14 @@ async function sakuraNativePrintOrder(o){
 
 function printInvoice(id){
  let o=db.orders.find(x=>x.id===id);if(!o)return;
+ // In the Android app, send the receipt through the native SC03h printer
+ // connection (paired Classic SPP first, BLE fallback). Keep browser printing
+ // as a fallback for the standalone web version.
+ if(window.SakuraAndroid && window.SakuraAndroid.connectNativePrinter){
+  if(sakuraPrinterConnected){sakuraNativePrintOrder(o);}
+  else{sakuraNativePendingOrder=o;window.SakuraAndroid.connectNativePrinter();}
+  return;
+ }
  let rows=o.items.map(i=>`<div class="item"><div class="itemname">${esc(i.name)}</div><div class="itemmeta"><span>${i.qty} × ${money(i.price)}</span><b>${money(i.price*i.qty)}</b></div></div>`).join('');
  let w=window.open('','_blank','width=420,height=720');
  if(!w){toast('Allow popups to print receipt');return;}
