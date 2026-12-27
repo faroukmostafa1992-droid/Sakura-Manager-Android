@@ -3,7 +3,7 @@ name: Build Sakura Manager APK
 on:
   workflow_dispatch:
   push:
-    branches: [ main, fix/cancelled-orders-shipping-tab ]
+    branches: [ main, fix/cancelled-orders-shipping-tab, fix/native-sc03h-printing ]
     paths:
       - 'app/**'
       - 'build.gradle'
