@@ -14,6 +14,7 @@ import android.bluetooth.BluetoothProfile;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanResult;
+import android.bluetooth.le.ScanSettings;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Handler;
@@ -71,8 +72,11 @@ final class NativeBlePrinter {
         scanCallback = new ScanCallback() {
             @Override public void onScanResult(int callbackType, ScanResult result) {
                 BluetoothDevice device = result.getDevice();
-                String name = device.getName();
-                if (name != null && name.toLowerCase().startsWith("sc03h") && !contains(device)) {
+                String name = result.getScanRecord() == null ? null : result.getScanRecord().getDeviceName();
+                if (name == null || name.trim().isEmpty()) name = device.getName();
+                // Some SC03h firmware advertises a shortened or vendor-specific name.
+                // Keep discovered named BLE devices selectable instead of silently filtering them out.
+                if (name != null && !name.trim().isEmpty() && !contains(device)) {
                     devices.add(device);
                 }
             }
@@ -83,7 +87,11 @@ final class NativeBlePrinter {
         };
         try {
             scanning = true;
-            scanner.startScan(scanCallback);
+            ScanSettings settings = new ScanSettings.Builder()
+                    .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                    .setMatchMode(ScanSettings.MATCH_MODE_AGGRESSIVE)
+                    .build();
+            scanner.startScan(null, settings, scanCallback);
             MAIN.postDelayed(this::showDevices, 9000);
         } catch (Exception e) {
             scanning = false;
@@ -114,13 +122,13 @@ final class NativeBlePrinter {
     private void showDevices() {
         stopScan();
         if (devices.isEmpty()) {
-            listener.onError("لم يتم العثور على SC03h. تأكد أنها مشحونة وقريبة ثم حاول مرة أخرى.");
+            listener.onError("لم يتم العثور على أجهزة Bluetooth ظاهرة. شغّل الطابعة واجعلها قريبة، ثم أعد البحث.");
             return;
         }
         String[] labels = new String[devices.size()];
         for (int i = 0; i < devices.size(); i++) {
             String name = devices.get(i).getName();
-            labels[i] = (name == null ? "SC03h" : name) + "  ·  " + devices.get(i).getAddress();
+            labels[i] = (name == null ? "Bluetooth printer/device" : name) + "  ·  " + devices.get(i).getAddress();
         }
         new AlertDialog.Builder(activity)
                 .setTitle("اختار طابعة Sakura")
