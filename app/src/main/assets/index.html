@@ -304,8 +304,16 @@ function printInvoice(id){
  <section class="totals"><div><span>إجمالي المنتجات</span><b>${money(productTotal)}</b></div><div><span>الشحن</span><b>${money(shippingFee)}</b></div><div class="grand"><span>الإجمالي المستحق</span><b>${money(grandTotal)}</b></div></section>
  <div class="rule"></div><footer class="thanks">شكرًا لاختيارك ساكورا 🌸<br>Beauty, softly.</footer>
  </main></body></html>`;
- if(window.SakuraAndroid && window.SakuraAndroid.printReceiptHtml){
-  window.SakuraAndroid.printReceiptHtml(receiptHtml);
+ // Use the SC03h native packet/raster path; Android system print preview is not compatible
+ // with this paired thermal printer.
+ if(window.SakuraAndroid){
+  if(window.sakuraPrinterConnected){
+   sakuraNativePrintOrder(o);
+  }else{
+   sakuraNativePendingOrder=o;
+   sakuraPrinterToast('جاري الاتصال بطابعة SC03h...');
+   window.SakuraAndroid.connectPrinter();
+  }
   return;
  }
  let w=window.open('','_blank','width=420,height=720');
