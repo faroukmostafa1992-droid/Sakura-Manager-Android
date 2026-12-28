@@ -231,7 +231,9 @@ function sakuraBitmapPackets(img){
  for(let y=0;y<height;y++){
   const row=new Uint8Array(48);
   for(let x=0;x<width;x++){
-   const i=y*width+x,old=Math.max(0,Math.min(255,gray[i])),next=old<168?0:255,err=old-next;
+   // SC03h prints the A2 raster stream in reverse horizontal order over Classic SPP.
+   // Mirror the source scanline here so the physical receipt reads normally.
+   const sourceX=width-1-x,i=y*width+sourceX,old=Math.max(0,Math.min(255,gray[i])),next=old<168?0:255,err=old-next;
    if(next===0)row[x>>3]|=1<<(7-(x&7));
    if(x+1<width)gray[i+1]+=err*7/16;
    if(y+1<height){
