@@ -359,3 +359,4 @@ function openModal(html){document.getElementById('modalbox').innerHTML=html;docu
 // settings submit and initial
 nav();render();updateCartBadge();document.getElementById('main').addEventListener('submit',e=>{if(e.target.id==='settingsf'){e.preventDefault();let f=e.target;db.settings.store=f.elements.namedItem("store").value;db.settings.whatsapp=f.elements.namedItem("whatsapp").value;Object.keys(db.settings.shipping).forEach((z,i)=>db.settings.shipping[z]=+f['fee'+i].value||0);save();render();toast('Settings saved')}});
 </script></body></html>
+<!-- SC03h native printing rebuild -->
