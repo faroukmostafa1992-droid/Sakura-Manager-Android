@@ -131,6 +131,15 @@ public class MainActivity extends Activity {
             });
         }
 
+        // Backward-compatible bridge names verified in Sakura Manager 1.0.24.
+        @JavascriptInterface public void connectPrinter() {
+            connectNativePrinter();
+        }
+
+        @JavascriptInterface public void printPrinterData(String base64) {
+            printNativePrinter(base64);
+        }
+
         @JavascriptInterface public void printNativePrinter(String base64) {
             runOnUiThread(() -> nativePrinter.printBase64(base64));
         }
