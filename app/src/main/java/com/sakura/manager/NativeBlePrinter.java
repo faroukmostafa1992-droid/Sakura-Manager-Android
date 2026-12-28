@@ -51,6 +51,7 @@ final class NativeBlePrinter {
     private BluetoothSocket classicSocket;
     private OutputStream classicOutput;
     private volatile boolean classicConnected = false;
+    private volatile boolean classicPaused = false;
     private boolean scanning = false;
     private boolean writing = false;
     private final List<BluetoothDevice> devices = new ArrayList<>();
@@ -149,6 +150,8 @@ final class NativeBlePrinter {
                 }
                 classicSocket = socket;
                 classicOutput = socket.getOutputStream();
+                classicPaused = false;
+                startClassicReader(socket);
                 classicConnected = true;
                 MAIN.post(() -> listener.onConnected("تم الاتصال بـ " + (device.getName() == null ? PRINTER_NAME : device.getName()) + " عبر Bluetooth Classic SPP"));
             } catch (Exception e) {
@@ -162,8 +165,40 @@ final class NativeBlePrinter {
         }, "Sakura-SPP-Connect").start();
     }
 
+    private void startClassicReader(BluetoothSocket socket) {
+        new Thread(() -> {
+            byte[] carry = new byte[2048], incoming = new byte[512];
+            int used = 0;
+            try {
+                java.io.InputStream in = socket.getInputStream();
+                while (socket.isConnected()) {
+                    int n = in.read(incoming);
+                    if (n < 0) break;
+                    if (n == 0) continue;
+                    int copy = Math.min(n, carry.length - used);
+                    if (copy <= 0) { used = 0; copy = Math.min(n, carry.length); }
+                    System.arraycopy(incoming, 0, carry, used, copy);
+                    used += copy;
+                    int at = 0;
+                    while (at + 8 <= used) {
+                        if ((carry[at] & 255) == 0x51 && (carry[at + 1] & 255) == 0x78) {
+                            int len = (carry[at + 4] & 255) | ((carry[at + 5] & 255) << 8);
+                            int frameLen = 8 + len;
+                            if (at + frameLen > used) break;
+                            if ((carry[at + 2] & 255) == 0xAE && len > 0)
+                                classicPaused = (carry[at + 6] & 255) == 0x10;
+                            at += frameLen;
+                        } else at++;
+                    }
+                    if (at > 0) { System.arraycopy(carry, at, carry, 0, used - at); used -= at; }
+                }
+            } catch (Exception ignored) { classicPaused = false; }
+        }, "Sakura-SPP-Reader").start();
+    }
+
     private void closeClassic() {
         classicConnected = false;
+        classicPaused = false;
         try { if (classicOutput != null) classicOutput.close(); } catch (Exception ignored) {}
         try { if (classicSocket != null) classicSocket.close(); } catch (Exception ignored) {}
         classicOutput = null;
@@ -186,7 +221,12 @@ final class NativeBlePrinter {
                     int count = Math.min(180, bytes.length - offset);
                     classicOutput.write(bytes, offset, count);
                     classicOutput.flush();
-                    if (offset + count < bytes.length) Thread.sleep(18);
+                    if (offset + count < bytes.length) {
+                        long deadline = System.currentTimeMillis() + 10000;
+                        while (classicPaused && System.currentTimeMillis() < deadline) Thread.sleep(20);
+                        if (classicPaused) throw new IOException("Printer buffer remained full");
+                        Thread.sleep(4);
+                    }
                 }
                 Thread.sleep(3200);
                 writing = false;
