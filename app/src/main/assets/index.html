@@ -274,7 +274,9 @@ window.onSakuraNativePrinterConnected=function(message){
  if(sakuraNativePendingOrder){const order=sakuraNativePendingOrder;sakuraNativePendingOrder=null;sakuraNativePrintOrder(order);}
 };
 window.onSakuraNativePrinterError=function(message){sakuraPrinterConnected=false;sakuraNativePendingOrder=null;sakuraPrinterToast(message||'حدث خطأ في الطابعة')};
-window.onSakuraNativePrinterPrinted=function(){sakuraPrinterToast('تم إرسال الفاتورة للطابعة. انتظر خروج الورقة بالكامل')};
+let sakuraNativeReportQueue=[];
+window.onSakuraNativePrinterPrinted=function(){if(sakuraNativeReportQueue.length){sakuraPrinterToast('تمت طباعة الطلب، جاري طباعة الطلب التالي...');sakuraNativePrintNextReportOrder()}else{sakuraPrinterToast('تم إرسال الفاتورة للطابعة. انتظر خروج الورقة بالكامل')}};
+function sakuraNativePrintNextReportOrder(){const order=sakuraNativeReportQueue.shift();if(order)sakuraNativePrintOrder(order)}
 async function sakuraNativePrintOrder(o){
  try{
   sakuraPrinterToast('جاري تجهيز وإرسال الفاتورة...');
@@ -339,7 +341,26 @@ function expensesPage(){let operating=operatingExpenseTotal(),cashOut=cashOutflo
 function reportsPage(){let delivered=db.orders.filter(o=>o.status==='Delivered'),sales=delivered.reduce((s,o)=>s+(o.items||[]).reduce((a,i)=>a+Number(i.qty||0)*Number(i.price||0),0),0),cogs=delivered.reduce((s,o)=>s+(o.items||[]).reduce((a,i)=>a+Number(i.qty||0)*Number(i.cost||0),0),0),expenses=operatingExpenseTotal(),cashOut=cashOutflowTotal(),cashCollected=deliveredCashCollected(),inv=db.products.reduce((s,p)=>s+Number(p.stock||0)*Number(p.cost||0),0);return `<div class="section-head"><div><h2>Sales & Reports</h2><p>Excel report by selected date range · delivered sales only</p></div><button class="btn alt" onclick="printAllOrdersReport()">طباعة كل الطلبات · 58mm</button></div><div class="panel"><h3>Excel report period</h3><div class="formgrid"><div class="field"><label>From date</label><input id="reportFrom" type="date"></div><div class="field"><label>To date</label><input id="reportTo" type="date"></div></div><div class="actions"><button class="btn" onclick="exportExcel()">⬇ تحميل تقرير Excel (.xlsx)</button><button class="btn alt" onclick="clearReportDates()">كل الفترات</button></div><p class="muted">الملف يحتوي ملخص، الطلبات، تفاصيل المنتجات المباعة، المصروفات، والمخزون وحركة المخزون. الشحن منفصل ولا يدخل في مبيعات المنتجات.</p></div><div class="stats"><div class="stat"><label>Delivered product sales</label><strong>${money(sales)}</strong></div><div class="stat"><label>Cost of products sold</label><strong>${money(cogs)}</strong></div><div class="stat"><label>Gross profit</label><strong>${money(sales-cogs)}</strong></div><div class="stat"><label>Net profit</label><strong>${money(sales-cogs-expenses)}</strong></div></div><div class="stats" style="margin-top:12px"><div class="stat"><label>Operating expenses (net profit)</label><strong>${money(expenses)}</strong></div><div class="stat"><label>Total cash outflows</label><strong>${money(cashOut)}</strong></div><div class="stat"><label>Cash collected incl. shipping</label><strong>${money(cashCollected)}</strong></div><div class="stat"><label>Cash in hand · current</label><strong>${money(cashInHand())}</strong></div><div class="stat"><label>Inventory value</label><strong>${money(inv)}</strong></div><div class="stat"><label>Delivered orders</label><strong>${delivered.length}</strong></div><div class="stat"><label>Shipping collected (delivered)</label><strong>${money(delivered.reduce((s,o)=>s+Number(o.shipping||0),0))}</strong></div></div><div class="panel"><h3>Accounting rules</h3><p>Net profit = delivered product sales − cost of products sold − operating expenses. Inventory purchases and personal/household withdrawals reduce cash only, not net profit. Packaging and containers are operating expenses. Only paid expenses reduce cash; unpaid purchases do not reduce cash until payment. Cash in hand = delivered collections including shipping − all cash outflows. New/confirmed/preparing/out for delivery orders are not sales.</p></div>`}
 function clearReportDates(){let a=document.getElementById('reportFrom'),b=document.getElementById('reportTo');if(a)a.value='';if(b)b.value=''}function printAllOrdersReport(){
  if(!db.orders.length){toast('لا توجد طلبات للطباعة');return}
- const orderBlocks=db.orders.slice().sort((a,b)=>new Date(a.date)-new Date(b.date)).map(o=>{
+ const orders=db.orders.slice().sort((a,b)=>new Date(a.date)-new Date(b.date));
+ // In the Android app, print each report entry through the same native SC03h
+ // raster/packet path used by invoice printing. Keep the browser fallback intact.
+ if(window.SakuraAndroid){
+  if(sakuraNativeReportQueue.length){toast('جاري تنفيذ تقرير طباعة آخر');return}
+  sakuraNativeReportQueue=orders.slice();
+  if(window.sakuraPrinterConnected){sakuraNativePrintNextReportOrder()}
+  else{
+   sakuraNativePendingOrder=null;
+   sakuraPrinterToast('جاري الاتصال بطابعة SC03h...');
+   window.SakuraAndroid.connectPrinter();
+   window.onSakuraNativePrinterConnected=function(message){
+    sakuraPrinterConnected=true;sakuraPrinterToast(message||'تم الاتصال بالطابعة');
+    if(sakuraNativeReportQueue.length)sakuraNativePrintNextReportOrder();
+    else if(sakuraNativePendingOrder){const order=sakuraNativePendingOrder;sakuraNativePendingOrder=null;sakuraNativePrintOrder(order)}
+   };
+  }
+  return;
+ }
+ const orderBlocks=orders.map(o=>{
   const items=(o.items||[]).map(i=>`<div class="item"><b>${esc(i.name)}${i.size?' · '+esc(i.size):''}</b><div class="line"><span>${Number(i.qty||0)} × ${money(i.price)}</span><b>${money(Number(i.qty||0)*Number(i.price||0))}</b></div></div>`).join('');
   return `<section class="order"><div class="center"><b>${esc(o.number||'')}</b><br>${new Date(o.date).toLocaleString('en-GB')}</div><div class="rule"></div><div class="meta"><span>الحالة</span><b>${esc(o.status||'New')}</b></div><div class="customer"><b>${esc(o.customer?.name||'')}</b><br>${esc(o.customer?.phone||'')}<br>${esc(o.customer?.gov||'')}<br>${esc(o.customer?.address||'')}</div><div class="rule"></div>${items}<div class="rule"></div><div class="tot"><div><span>Products</span><b>${money(o.productTotal)}</b></div><div><span>Shipping</span><b>${money(o.shipping)}</b></div><div class="grand"><span>Total</span><b>${money(Number(o.productTotal||0)+Number(o.shipping||0))}</b></div></div></section>`;
  }).join('');
