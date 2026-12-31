@@ -349,14 +349,9 @@ function clearReportDates(){let a=document.getElementById('reportFrom'),b=docume
   sakuraNativeReportQueue=orders.slice();
   if(window.sakuraPrinterConnected){sakuraNativePrintNextReportOrder()}
   else{
-   sakuraNativePendingOrder=null;
+   sakuraNativePendingOrder=sakuraNativeReportQueue.shift()||null;
    sakuraPrinterToast('جاري الاتصال بطابعة SC03h...');
    window.SakuraAndroid.connectPrinter();
-   window.onSakuraNativePrinterConnected=function(message){
-    sakuraPrinterConnected=true;sakuraPrinterToast(message||'تم الاتصال بالطابعة');
-    if(sakuraNativeReportQueue.length)sakuraNativePrintNextReportOrder();
-    else if(sakuraNativePendingOrder){const order=sakuraNativePendingOrder;sakuraNativePendingOrder=null;sakuraNativePrintOrder(order)}
-   };
   }
   return;
  }
